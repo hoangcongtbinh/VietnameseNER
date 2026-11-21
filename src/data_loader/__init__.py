@@ -11,6 +11,12 @@ from .conll_dataset import (
     normalize_text,
     read_conll,
 )
+from .embeddings import (
+    build_embedding_matrix,
+    inspect_coverage,
+    load_pretrained,
+    train_word2vec,
+)
 
 __all__ = [
     "Sentence",
@@ -24,4 +30,8 @@ __all__ = [
     "NERDataset",
     "make_collate",
     "make_loader",
+    "load_pretrained",
+    "train_word2vec",
+    "build_embedding_matrix",
+    "inspect_coverage",
 ]
