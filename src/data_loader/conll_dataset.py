@@ -1,9 +1,12 @@
 from __future__ import annotations
 
-import unicodedata
-from collections import Counter
+import os
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
+import unicodedata
+from collections import Counter
+
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
 import torch
 from torch.utils.data import DataLoader, Dataset

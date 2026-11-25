@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+
 import sys
 import time
 from pathlib import Path
@@ -78,7 +80,7 @@ def main():
             n_sents = process_conll_file(raw_file, out_file)
             print(f"  -> Xuất file chuẩn: {out_file.relative_to(ROOT_DIR)} ({n_sents} câu)")
 
-    print("\n✅ Hoàn tất tải và tiền xử lý dữ liệu.")
+    print("\nHoàn tất tải và tiền xử lý dữ liệu.")
 
 
 if __name__ == "__main__":

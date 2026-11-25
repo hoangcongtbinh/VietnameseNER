@@ -6,3 +6,5 @@ pyvi
 pyyaml
 tqdm
 pytest
+streamlit
+python-dotenv
