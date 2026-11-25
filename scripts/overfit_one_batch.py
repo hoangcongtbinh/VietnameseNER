@@ -88,9 +88,9 @@ def main():
         print(f"{tok:<18} | {tt:<10} | {pt:<10} | {match:<5}")
 
     if loss.item() < 0.1 and true_tags == pred_tags:
-        print("\n✅ THÀNH CÔNG: Mô hình overfit hoàn hảo trên 1 batch (Loss < 0.1 và 100% nhãn khớp).")
+        print("\nTHÀNH CÔNG: Mô hình overfit hoàn hảo trên 1 batch (Loss < 0.1 và 100% nhãn khớp).")
     else:
-        print(f"\n⚠️ CẢNH BÁO: Loss còn cao ({loss.item():.4f}) hoặc có nhãn lệch.")
+        print(f"\nCẢNH BÁO: Loss còn cao ({loss.item():.4f}) hoặc có nhãn lệch.")
 
 
 if __name__ == "__main__":
