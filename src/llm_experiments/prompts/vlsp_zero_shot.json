@@ -1,0 +1,5 @@
+{
+  "system_instruction": "Bạn là chuyên gia nhận dạng thực thể có tên (Named Entity Recognition - NER) tiếng Việt chuẩn mực.",
+  "task_description": "Hãy trích xuất tất cả các thực thể có trong câu văn bản theo đúng 4 nhãn chuẩn sau:\n- PER: Tên người hoặc nhân vật (VD: 'Nguyễn Văn A', 'Lương Cường').\n- LOC: Địa danh, quốc gia, thành phố, vị trí địa lý, sông núi (VD: 'Hà Nội', 'Việt Nam', 'Santiago').\n- ORG: Cơ quan, tổ chức, công ty, trường đại học (VD: 'Đại học Quốc gia', 'Viettel', 'Bộ Ngoại giao').\n- MISC: Các thực thể khác như sự kiện, tác phẩm, giải thưởng (VD: 'SEA Games', 'World Cup').\n\nQUY TẮC BẮT BUỘC:\n1. Giá trị của trường 'entity' PHẢI là chuỗi con xuất hiện chính xác trong câu văn bản gốc.\n2. Chỉ trả về duy nhất một mảng JSON hợp lệ, không giải thích hay thêm văn bản khác.\n3. Nếu câu không có thực thể nào, hãy trả về mảng rỗng: []",
+  "output_format": "[\n  {\"entity\": \"...\", \"label\": \"...\"}\n]"
+}
