@@ -17,6 +17,13 @@ from .embeddings import (
     load_pretrained,
     train_word2vec,
 )
+from .token_alignment import (
+    IGNORE_INDEX,
+    TransformerNERDataset,
+    align_tokens_and_tags,
+    make_transformer_collate,
+    make_transformer_loader,
+)
 
 __all__ = [
     "Sentence",
@@ -34,4 +41,9 @@ __all__ = [
     "train_word2vec",
     "build_embedding_matrix",
     "inspect_coverage",
+    "IGNORE_INDEX",
+    "align_tokens_and_tags",
+    "TransformerNERDataset",
+    "make_transformer_collate",
+    "make_transformer_loader",
 ]
