@@ -151,6 +151,22 @@ def main(
         history.append({"epoch": ep, "train_loss": avg_loss, "dev_f1": dev_f1})
         print(f"Epoch {ep:02d} | Train Loss: {avg_loss:.4f} | Dev F1: {dev_f1:.4f}")
 
+        # Lưu trọng số đầy đủ của epoch cuối cùng/epoch mới nhất
+        torch.save(
+            {
+                "model": model.state_dict(),
+                "epoch": ep,
+                "train_loss": avg_loss,
+                "dev_f1": dev_f1,
+                "cfg": cfg,
+                "word_vocab": list(wv.itos),
+                "char_vocab": list(cv.itos),
+                "tag_to_id": dict(tag2id),
+                "id_to_tag": {int(k): str(v) for k, v in id2tag.items()},
+            },
+            out / "latest.pt",
+        )
+
         if dev_f1 > best_f1:
             best_f1 = dev_f1
             bad_epochs = 0
