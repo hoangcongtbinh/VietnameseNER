@@ -8,3 +8,6 @@ tqdm
 pytest
 streamlit
 python-dotenv
+transformers
+sentencepiece
+wandb

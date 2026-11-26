@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List
 from seqeval.metrics import (
     classification_report,
     f1_score,
@@ -16,30 +16,47 @@ def compute_span_metrics(
     y_pred: List[List[str]],
     digits: int = 4,
 ) -> Dict[str, Any]:
-    """
-    Tính Span-level F1 (strict match) theo chuẩn IOB2 bằng seqeval.
-    Một thực thể chỉ được tính là đúng nếu khớp cả ranh giới và nhãn.
-    """
     p = precision_score(y_true, y_pred, mode="strict", scheme=IOB2, zero_division=0)
     r = recall_score(y_true, y_pred, mode="strict", scheme=IOB2, zero_division=0)
     f1 = f1_score(y_true, y_pred, mode="strict", scheme=IOB2, zero_division=0)
+    macro_f1 = f1_score(
+        y_true, y_pred, mode="strict", scheme=IOB2, average="macro", zero_division=0
+    )
     report = classification_report(
         y_true, y_pred, mode="strict", scheme=IOB2, digits=digits, zero_division=0
     )
+    report_dict = classification_report(
+        y_true,
+        y_pred,
+        mode="strict",
+        scheme=IOB2,
+        digits=digits,
+        zero_division=0,
+        output_dict=True,
+    )
+
+    per_entity: Dict[str, Dict[str, Any]] = {}
+    summary_keys = {"micro avg", "macro avg", "weighted avg"}
+    for key, val in report_dict.items():
+        if key not in summary_keys and isinstance(val, dict):
+            per_entity[str(key)] = {
+                "precision": float(val.get("precision", 0.0)),
+                "recall": float(val.get("recall", 0.0)),
+                "f1": float(val.get("f1-score", 0.0)),
+                "support": int(val.get("support", 0)),
+            }
 
     return {
         "precision": float(p),
         "recall": float(r),
         "f1": float(f1),
+        "macro_f1": float(macro_f1),
+        "per_entity": per_entity,
         "report": report,
     }
 
 
 def evaluate_prediction_file(file_path: str | Path) -> Dict[str, Any]:
-    """
-    Đọc file dự đoán theo quy chuẩn nhóm: mỗi dòng gồm 'Token \t True_Tag \t Pred_Tag',
-    dòng trống ngăn cách các câu.
-    """
     y_true: List[List[str]] = []
     y_pred: List[List[str]] = []
 

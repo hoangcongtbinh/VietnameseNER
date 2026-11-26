@@ -1,0 +1,31 @@
+data:
+  train: data/processed/syllable/train.conll
+  dev:   data/processed/syllable/dev.conll
+  test:  data/processed/syllable/test.conll
+  level: syllable
+  lower_words: false
+  max_seq_len: 256
+
+model:
+  name: xlm-roberta-base
+  pretrained: true
+  use_fast_tokenizer: false
+  dropout: 0.1
+  use_crf: false
+  constrain_bio: true
+  freeze_backbone: false
+
+train:
+  epochs: 15
+  batch_size: 16
+  grad_accum_steps: 2
+  lr: 0.00002
+  head_lr: 0.001
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  clip: 1.0
+  patience: 4
+  seed: 42
+  use_wandb: false
+  wandb_project: vietnamese-ner
+  out_dir: checkpoints/xlm_r
