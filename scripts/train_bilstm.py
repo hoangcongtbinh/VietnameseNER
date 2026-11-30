@@ -165,7 +165,12 @@ def main(
         dev_metrics, _, _, _ = evaluate(model, dv_loader, id2tag, device)
         dev_f1 = dev_metrics["f1"]
         avg_loss = tot_loss / max(1, len(tr_loader))
-        record = {"epoch": ep, "train_loss": avg_loss, "dev_f1": dev_f1}
+        record = {
+            "epoch": ep,
+            "train_loss": avg_loss,
+            "dev_f1": dev_f1,
+            "dev_macro_f1": float(dev_metrics["macro_f1"]),
+        }
         history.append(record)
         print(f"Epoch {ep:02d} | Train Loss: {avg_loss:.4f} | Dev F1: {dev_f1:.4f}")
         if wb_run is not None:
@@ -238,6 +243,7 @@ def main(
         "test_precision": float(test_metrics["precision"]),
         "test_recall": float(test_metrics["recall"]),
         "test_f1": float(test_metrics["f1"]),
+        "test_macro_f1": float(test_metrics["macro_f1"]),
         "avg_latency_ms": float(avg_latency_ms),
         "history": history,
         "cfg": cfg,
@@ -249,9 +255,10 @@ def main(
 
     if wb_run is not None:
         wb_run.summary["best_dev_f1"] = float(best_f1)
-        wb_run.summary["test_precision"] = float(test_metrics["precision"])
-        wb_run.summary["test_recall"] = float(test_metrics["recall"])
-        wb_run.summary["test_f1"] = float(test_metrics["f1"])
+        wb_run.summary["precision"] = float(test_metrics["precision"])
+        wb_run.summary["recall"] = float(test_metrics["recall"])
+        wb_run.summary["f1"] = float(test_metrics["f1"])
+        wb_run.summary["macro_f1"] = float(test_metrics["macro_f1"])
         wb_run.summary["avg_latency_ms"] = float(avg_latency_ms)
         wb_run.finish()
 

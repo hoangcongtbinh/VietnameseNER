@@ -350,8 +350,10 @@ def main(
 
     if wb_run is not None:
         wb_run.summary["best_dev_f1"] = float(best_f1)
-        wb_run.summary["test_f1"] = float(test_metrics["f1"])
-        wb_run.summary["test_macro_f1"] = float(test_metrics["macro_f1"])
+        wb_run.summary["precision"] = float(test_metrics["precision"])
+        wb_run.summary["recall"] = float(test_metrics["recall"])
+        wb_run.summary["f1"] = float(test_metrics["f1"])
+        wb_run.summary["macro_f1"] = float(test_metrics["macro_f1"])
         wb_run.summary["avg_latency_ms"] = float(avg_latency_ms)
         wb_run.finish()
 
