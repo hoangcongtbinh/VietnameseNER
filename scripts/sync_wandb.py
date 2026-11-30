@@ -9,14 +9,20 @@ from typing import Any, Dict, List, Optional
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-SUMMARY_KEYS = (
-    "best_dev_f1",
-    "test_precision",
-    "test_recall",
-    "test_f1",
-    "test_macro_f1",
-    "avg_latency_ms",
-)
+SUMMARY_KEY_MAP = {
+    "best_dev_f1": "best_dev_f1",
+    "test_precision": "precision",
+    "precision": "precision",
+    "test_recall": "recall",
+    "recall": "recall",
+    "test_f1": "f1",
+    "f1": "f1",
+    "test_macro_f1": "macro_f1",
+    "macro_f1": "macro_f1",
+    "avg_latency_ms": "avg_latency_ms",
+    "in_vocab_f1": "in_vocab_f1",
+    "oov_f1": "oov_f1",
+}
 
 COMPARISON_KEYS = (
     "precision",
@@ -28,6 +34,15 @@ COMPARISON_KEYS = (
     "in_vocab_f1",
     "oov_f1",
 )
+
+
+def extract_canonical_summary(payload: Dict[str, Any]) -> Dict[str, float]:
+    """Chuẩn hóa tên metric về bộ key thống nhất trên W&B."""
+    summary: Dict[str, float] = {}
+    for src_key, dst_key in SUMMARY_KEY_MAP.items():
+        if src_key in payload and payload[src_key] is not None:
+            summary[dst_key] = float(payload[src_key])
+    return summary
 
 
 def sync_checkpoint_run(
@@ -42,7 +57,7 @@ def sync_checkpoint_run(
 
     run_name = metrics_path.parent.name
     history: List[Dict[str, Any]] = payload.get("history", [])
-    summary = {k: float(payload[k]) for k in SUMMARY_KEYS if k in payload and payload[k] is not None}
+    summary = extract_canonical_summary(payload)
 
     if dry_run:
         print(f"[DRY-RUN] Checkpoint run '{run_name}': {len(history)} epochs, summary={summary}")
