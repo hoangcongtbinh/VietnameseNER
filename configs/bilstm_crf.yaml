@@ -31,4 +31,6 @@ train:
   clip: 5.0
   patience: 7
   seed: 42
+  use_wandb: false
+  wandb_project: vietnamese-ner
   out_dir: checkpoints/bilstm_crf
