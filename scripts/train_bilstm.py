@@ -61,6 +61,7 @@ def main(
     seed: Optional[int] = None,
     out_dir: Optional[str] = None,
     epochs: Optional[int] = None,
+    use_wandb: Optional[bool] = None,
 ):
     with open(cfg_path, "r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
@@ -71,6 +72,8 @@ def main(
         cfg["train"]["out_dir"] = str(out_dir)
     if epochs is not None:
         cfg["train"]["epochs"] = int(epochs)
+    if use_wandb is not None:
+        cfg["train"]["use_wandb"] = bool(use_wandb)
 
     set_seed(cfg["train"]["seed"])
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -129,6 +132,20 @@ def main(
 
     out = Path(cfg["train"]["out_dir"])
     out.mkdir(parents=True, exist_ok=True)
+
+    wb_run = None
+    if cfg["train"].get("use_wandb", False):
+        try:
+            import wandb
+
+            wb_run = wandb.init(
+                project=cfg["train"].get("wandb_project", "vietnamese-ner"),
+                name=cfg["train"].get("wandb_run_name", out.name),
+                config=cfg,
+            )
+        except Exception as exc:
+            print(f"W&B disabled: {exc}")
+
     best_f1, bad_epochs = -1.0, 0
     history = []
 
@@ -148,8 +165,11 @@ def main(
         dev_metrics, _, _, _ = evaluate(model, dv_loader, id2tag, device)
         dev_f1 = dev_metrics["f1"]
         avg_loss = tot_loss / max(1, len(tr_loader))
-        history.append({"epoch": ep, "train_loss": avg_loss, "dev_f1": dev_f1})
+        record = {"epoch": ep, "train_loss": avg_loss, "dev_f1": dev_f1}
+        history.append(record)
         print(f"Epoch {ep:02d} | Train Loss: {avg_loss:.4f} | Dev F1: {dev_f1:.4f}")
+        if wb_run is not None:
+            wb_run.log(record)
 
         # Lưu trọng số đầy đủ của epoch cuối cùng/epoch mới nhất
         torch.save(
@@ -227,6 +247,14 @@ def main(
         json.dump(metrics_payload, f, ensure_ascii=False, indent=2)
     print(f"Đã lưu metrics tại: {metrics_path}")
 
+    if wb_run is not None:
+        wb_run.summary["best_dev_f1"] = float(best_f1)
+        wb_run.summary["test_precision"] = float(test_metrics["precision"])
+        wb_run.summary["test_recall"] = float(test_metrics["recall"])
+        wb_run.summary["test_f1"] = float(test_metrics["f1"])
+        wb_run.summary["avg_latency_ms"] = float(avg_latency_ms)
+        wb_run.finish()
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Huấn luyện mô hình BiLSTM-CRF cho NER")
@@ -234,5 +262,12 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=None, help="Override train.seed trong config")
     parser.add_argument("--out_dir", type=str, default=None, help="Override train.out_dir trong config")
     parser.add_argument("--epochs", type=int, default=None, help="Override train.epochs trong config")
+    parser.add_argument("--use_wandb", action="store_true", default=None, help="Bật logging lên Weights & Biases")
     args = parser.parse_args()
-    main(args.config, seed=args.seed, out_dir=args.out_dir, epochs=args.epochs)
+    main(
+        args.config,
+        seed=args.seed,
+        out_dir=args.out_dir,
+        epochs=args.epochs,
+        use_wandb=args.use_wandb,
+    )
