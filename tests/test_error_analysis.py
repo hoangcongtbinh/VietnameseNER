@@ -2,7 +2,9 @@ import pytest
 
 from src.llm_experiments.error_analysis import (
     analyze_span_errors,
+    build_sentence_error_records,
     compute_per_label_metrics,
+    compute_token_confusion_matrix,
 )
 
 
@@ -88,3 +90,27 @@ def test_per_label_metrics_basic():
     assert lm["micro"]["tp"] == 2
     assert lm["micro"]["fn"] == 1
     assert lm["micro"]["fp"] == 0
+
+
+def test_build_sentence_error_records_and_confusion_matrix():
+    good_sent = [("Hà_Nội", "B-LOCATION", "B-LOCATION"), ("đẹp", "O", "O")]
+    bad_sent = [("Bạch_Mai", "B-ORGANIZATION", "B-LOCATION")]
+
+    records = build_sentence_error_records([good_sent, bad_sent])
+    assert len(records) == 2
+    assert records[0]["status"] == "good"
+    assert records[0]["error_types"] == []
+    assert records[0]["gold_entities"][0]["label"] == "LOCATION"
+    assert records[1]["status"] == "bad"
+    assert records[1]["error_types"] == ["type_error"]
+    assert records[1]["gold_bio"] == ["B-ORGANIZATION"]
+    assert records[1]["pred_bio"] == ["B-LOCATION"]
+
+    cm = compute_token_confusion_matrix([good_sent, bad_sent])
+    assert cm["labels"] == ["LOCATION", "ORGANIZATION", "O"]
+    loc_i = cm["labels"].index("LOCATION")
+    org_i = cm["labels"].index("ORGANIZATION")
+    o_i = cm["labels"].index("O")
+    assert cm["matrix"][loc_i][loc_i] == 1
+    assert cm["matrix"][org_i][loc_i] == 1
+    assert cm["matrix"][o_i][o_i] == 1
