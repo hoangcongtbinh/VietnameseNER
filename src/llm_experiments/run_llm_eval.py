@@ -1,0 +1,511 @@
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+
+import requests
+from dotenv import load_dotenv
+from tqdm import tqdm
+
+# Đảm bảo import được module từ thư mục gốc
+ROOT_DIR = Path(__file__).resolve().parent.parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from src.data_loader.conll_dataset import read_conll
+from src.evaluation.metrics import compute_span_metrics
+from src.llm_experiments.parser import (
+    parse_batch_llm_response_to_bio,
+    parse_llm_response_to_bio,
+)
+from src.llm_experiments.prompts import build_batch_ner_prompt, build_ner_prompt
+
+load_dotenv()
+
+DEFAULT_MODEL_ID = "gemma-4-31b-it"
+DEFAULT_PROVIDER = "gemini"
+
+# Danh sách mô hình đồng bộ giữa CLI đánh giá và trang Streamlit Demo
+AVAILABLE_MODELS: Dict[str, Dict[str, str]] = {
+    "gemma-4-31b-it": {
+        "label": "gemma-4-31b-it (Google AI Studio - Ưu tiên mặc định)",
+        "provider": "gemini",
+        "api_key_env": "GEMINI_API_KEY",
+    },
+    "gemini-4-hydrogen": {
+        "label": "gemini-4-hydrogen (Google AI Studio - Mới nhất)",
+        "provider": "gemini",
+        "api_key_env": "GEMINI_API_KEY",
+    },
+    "gemini-3.8-flash": {
+        "label": "gemini-3.8-flash (Google AI Studio)",
+        "provider": "gemini",
+        "api_key_env": "GEMINI_API_KEY",
+    },
+    "gemini-3.5-flash": {
+        "label": "gemini-3.5-flash (Google AI Studio)",
+        "provider": "gemini",
+        "api_key_env": "GEMINI_API_KEY",
+    },
+    "gemini-3.5-flash-lite": {
+        "label": "gemini-3.5-flash-lite (Google AI Studio - Nhanh & Ổn định)",
+        "provider": "gemini",
+        "api_key_env": "GEMINI_API_KEY",
+    },
+    "gemini-3-flash-preview": {
+        "label": "gemini-3-flash-preview (Google AI Studio - Dự phòng ổn định)",
+        "provider": "gemini",
+        "api_key_env": "GEMINI_API_KEY",
+    },
+    "nvidia/nemotron-3.5-lightning-30b-a3b": {
+        "label": "nvidia/nemotron-3.5-lightning-30b-a3b (NVIDIA NIM)",
+        "provider": "nvidia",
+        "api_key_env": "NVIDIA_API_KEY",
+    },
+    "mistralai/mistral-large-4-1t-a52b": {
+        "label": "mistralai/mistral-large-4-1t-a52b (NVIDIA NIM)",
+        "provider": "nvidia",
+        "api_key_env": "NVIDIA_API_KEY",
+    },
+}
+
+
+class LLMClient:
+    """Client thống nhất để gọi các nhà cung cấp LLM khác nhau (Gemini/AI Studio, NVIDIA, Groq, OpenAI, Mock)."""
+
+    def __init__(
+        self,
+        provider: str = DEFAULT_PROVIDER,
+        model: Optional[str] = None,
+        api_key: Optional[str] = None,
+        base_url: Optional[str] = None,
+        timeout: int = 45,
+        max_retries: int = 4,
+    ):
+        self.provider = provider.lower()
+        self.timeout = timeout
+        self.max_retries = max_retries
+
+        # Thiết lập model và endpoint mặc định theo provider
+        if self.provider == "gemini":
+            self.model = model or DEFAULT_MODEL_ID
+            self.api_key = api_key or os.getenv("GEMINI_API_KEY")
+        elif self.provider == "nvidia":
+            self.model = model or "nvidia/nemotron-3.5-lightning-30b-a3b"
+            self.api_key = api_key or os.getenv("NVIDIA_API_KEY")
+            self.base_url = base_url or "https://integrate.api.nvidia.com/v1"
+        elif self.provider == "groq":
+            self.model = model or "llama-3.3-70b-versatile"
+            self.api_key = api_key or os.getenv("GROQ_API_KEY")
+            self.base_url = base_url or "https://api.groq.com/openai/v1"
+        elif self.provider == "openai":
+            self.model = model or "gpt-4o-mini"
+            self.api_key = api_key or os.getenv("OPENAI_API_KEY")
+            self.base_url = base_url or "https://api.openai.com/v1"
+        elif self.provider == "mock":
+            self.model = "mock"
+            self.api_key = "mock"
+        else:
+            raise ValueError(f"Provider không hỗ trợ: {provider}")
+
+        if self.provider != "mock" and not self.api_key:
+            raise ValueError(
+                f"Chưa cung cấp API Key cho '{self.provider}'. "
+                f"Vui lòng thiết lập biến môi trường {self.provider.upper()}_API_KEY hoặc truyền qua --api_key."
+            )
+
+    def generate(
+        self,
+        prompt: str,
+        on_status: Optional[Callable[[Dict[str, Any]], None]] = None,
+    ) -> str:
+        """Gửi prompt tới LLM kèm cơ chế tự động thử lại (Retry with exponential backoff)."""
+        if self.provider == "mock":
+            return "[]"
+
+        last_error = None
+        for attempt in range(1, self.max_retries + 1):
+            if on_status is not None:
+                on_status(
+                    {
+                        "state": "sending",
+                        "attempt": attempt,
+                        "max_retries": self.max_retries,
+                    }
+                )
+            try:
+                if self.provider == "gemini":
+                    return self._call_gemini(prompt)
+                elif self.provider in ("nvidia", "openai", "groq"):
+                    return self._call_openai_compatible(prompt)
+            except Exception as e:
+                last_error = e
+                err_str = str(e).lower()
+                # Không thử lại lặp lại nếu lỗi là cạn token hoặc lỗi mã xác thực/bị từ chối
+                if any(k in err_str for k in ("finish_reason: length", "http 401", "http 403", "http 404")):
+                    raise e
+                if attempt == self.max_retries:
+                    raise e
+                is_rate_limit = "429" in err_str or "quota" in err_str or "rate limit" in err_str
+                is_server_busy = "503" in err_str or "unavailable" in err_str or "high demand" in err_str
+                sleep_time = max(15, 2 ** (attempt + 1)) if (is_rate_limit or is_server_busy) else 2
+                if on_status is not None:
+                    for remaining in range(int(sleep_time), 0, -1):
+                        on_status(
+                            {
+                                "state": "retrying_wait",
+                                "attempt": attempt,
+                                "next_attempt": attempt + 1,
+                                "max_retries": self.max_retries,
+                                "wait_seconds": remaining,
+                                "error": str(e),
+                            }
+                        )
+                        time.sleep(1)
+                else:
+                    time.sleep(sleep_time)
+
+        raise RuntimeError(f"Gọi {self.provider} ({self.model}) thất bại: {last_error}")
+
+    def _call_gemini(self, prompt: str) -> str:
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
+            f"?key={self.api_key}"
+        )
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.0,
+                "responseMimeType": "application/json",
+            },
+        }
+        try:
+            resp = requests.post(url, json=payload, timeout=self.timeout)
+        except requests.exceptions.Timeout:
+            raise RuntimeError(f"Timeout: Google Gemini không phản hồi trong {self.timeout} giây.")
+
+        if resp.status_code != 200:
+            err_detail = ""
+            try:
+                err_detail = resp.json().get("error", {}).get("message") or resp.text[:200]
+            except Exception:
+                err_detail = resp.text[:200]
+            raise RuntimeError(f"HTTP {resp.status_code}: {err_detail}")
+
+        res_json = resp.json()
+        candidates = res_json.get("candidates", [])
+        if candidates:
+            parts = candidates[0].get("content", {}).get("parts", [])
+            if parts:
+                return parts[0].get("text", "[]")
+        return "[]"
+
+    def _call_openai_compatible(self, prompt: str) -> str:
+        url = f"{self.base_url.rstrip('/')}/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        max_tok = 16384
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.1,
+            "max_tokens": max_tok,
+        }
+        try:
+            resp = requests.post(url, headers=headers, json=payload, timeout=self.timeout)
+        except requests.exceptions.Timeout:
+            raise RuntimeError(f"Timeout: Máy chủ {self.provider} không phản hồi trong {self.timeout} giây.")
+        except requests.exceptions.ConnectionError as e:
+            raise RuntimeError(f"ConnectionError: Không thể kết nối tới {url} ({e})")
+
+        if resp.status_code != 200:
+            err_msg = ""
+            try:
+                err_json = resp.json()
+                err_msg = err_json.get("detail") or err_json.get("message") or resp.text[:200]
+            except Exception:
+                err_msg = resp.text[:200]
+            raise RuntimeError(f"HTTP {resp.status_code}: {err_msg}")
+
+        data = resp.json()
+        choices = data.get("choices", [])
+        if not choices:
+            raise RuntimeError("HTTP 200: Máy chủ trả về phản hồi rỗng (không có choices).")
+
+        choice = choices[0]
+        finish_reason = choice.get("finish_reason")
+        msg = choice.get("message", {})
+        content = msg.get("content")
+        rc = msg.get("reasoning_content") or ""
+
+        # Nếu mô hình reasoning cạn token trước khi xuất JSON
+        if finish_reason == "length" and not content:
+            raise RuntimeError(
+                f"finish_reason: length (Mô hình reasoning đã tiêu tốn toàn bộ {max_tok} token "
+                f"cho suy nghĩ nhưng chưa xuất JSON kết quả)."
+            )
+
+        if not content and rc:
+            content = rc
+        elif content and rc and "[" not in content:
+            content = f"{content}\n{rc}"
+
+        if not content or not content.strip():
+            raise RuntimeError("HTTP 200: Nội dung phản hồi từ mô hình hoàn toàn rỗng.")
+
+        return content
+
+
+def run_evaluation(
+    input_file: str | Path,
+    output_file: str | Path,
+    dataset: str = "phoner",
+    shot_type: str = "few_shot",
+    provider: Optional[str] = None,
+    model: Optional[str] = None,
+    api_key: Optional[str] = None,
+    max_samples: Optional[int] = None,
+    delay: float = 0.5,
+    batch_size: int = 1,
+) -> Dict[str, Any]:
+    """
+    Chạy thực nghiệm đánh giá LLM trên tập CoNLL và lưu kết quả theo chuẩn nhóm.
+    """
+    if provider is None:
+        if model and model in AVAILABLE_MODELS:
+            provider = AVAILABLE_MODELS[model]["provider"]
+        else:
+            provider = DEFAULT_PROVIDER
+            if model is None:
+                model = DEFAULT_MODEL_ID
+
+    batch_size = max(1, int(batch_size))
+    input_path = Path(input_file)
+    output_path = Path(output_file)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Khởi tạo client sớm để lấy tên model thực tế nếu model=None
+    client = LLMClient(provider=provider, model=model, api_key=api_key)
+
+    print(f"\n{'='*60}")
+    print(f"BẮT ĐẦU THỰC NGHIỆM LLM NER:")
+    print(f"  • File input : {input_path}")
+    print(f"  • File output: {output_path}")
+    print(f"  • Bộ dữ liệu : {dataset}")
+    print(f"  • Chiến lược : {shot_type}")
+    print(f"  • Provider   : {provider} (model: {client.model})")
+    print(f"  • Batch size : {batch_size}")
+    print(f"  • Giới hạn   : {max_samples if max_samples else 'Toàn bộ tập test'}")
+    print(f"{'='*60}\n")
+
+    # Đọc dữ liệu CoNLL
+    sentences: List[Tuple[List[str], List[str]]] = read_conll(input_path)
+    if max_samples and max_samples > 0:
+        sentences = sentences[:max_samples]
+
+    total_sentences = len(sentences)
+    print(f"-> Đã nạp thành công {total_sentences} câu từ dataset.")
+
+    all_tokens: List[List[str]] = []
+    all_true_tags: List[List[str]] = []
+    all_pred_tags: List[List[str]] = []
+
+    latencies: List[float] = []
+
+    # Tiến hành suy luận và ghi file
+    with open(output_path, "w", encoding="utf-8") as out_f:
+        pbar = tqdm(
+            total=total_sentences,
+            desc="Đang đánh giá LLM",
+            unit="câu",
+            bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}]\n",
+        )
+        for start_idx in range(0, total_sentences, batch_size):
+            chunk = sentences[start_idx : start_idx + batch_size]
+            batch_tokens = [toks for toks, _ in chunk]
+            batch_texts = [" ".join(toks) for toks in batch_tokens]
+
+            if batch_size == 1:
+                prompt = build_ner_prompt(batch_texts[0], dataset=dataset, shot_type=shot_type)
+                start_t = time.perf_counter()
+                raw_response = client.generate(prompt)
+                elapsed_ms = (time.perf_counter() - start_t) * 1000.0
+                pred_tags, _ = parse_llm_response_to_bio(batch_tokens[0], raw_response)
+                batch_results = {0: (pred_tags, elapsed_ms)}
+            else:
+                batch_prompt = build_batch_ner_prompt(batch_texts, dataset=dataset, shot_type=shot_type)
+                start_t = time.perf_counter()
+                raw_batch_resp = client.generate(batch_prompt)
+                batch_elapsed_ms = (time.perf_counter() - start_t) * 1000.0
+                parsed_map = parse_batch_llm_response_to_bio(batch_tokens, raw_batch_resp)
+                per_item_ms = batch_elapsed_ms / len(chunk)
+
+                batch_results = {}
+                for j, toks in enumerate(batch_tokens):
+                    if j in parsed_map:
+                        batch_results[j] = (parsed_map[j][0], per_item_ms)
+                    else:
+                        # Fallback gọi lẻ nếu LLM bỏ sót id trong batch
+                        if delay > 0:
+                            time.sleep(delay)
+                        fb_prompt = build_ner_prompt(batch_texts[j], dataset=dataset, shot_type=shot_type)
+                        fb_start = time.perf_counter()
+                        fb_resp = client.generate(fb_prompt)
+                        fb_ms = (time.perf_counter() - fb_start) * 1000.0
+                        fb_tags, _ = parse_llm_response_to_bio(toks, fb_resp)
+                        batch_results[j] = (fb_tags, per_item_ms + fb_ms)
+
+            for j, (tokens, true_tags) in enumerate(chunk):
+                pred_tags, item_ms = batch_results[j]
+                latencies.append(item_ms)
+                all_tokens.append(tokens)
+                all_true_tags.append(true_tags)
+                all_pred_tags.append(pred_tags)
+
+                for tok, t_tag, p_tag in zip(tokens, true_tags, pred_tags):
+                    out_f.write(f"{tok}\t{t_tag}\t{p_tag}\n")
+                out_f.write("\n")
+
+            out_f.flush()
+            pbar.update(len(chunk))
+
+            if delay > 0 and (start_idx + batch_size) < total_sentences:
+                time.sleep(delay)
+        pbar.close()
+
+    avg_latency = sum(latencies) / len(latencies) if latencies else 0.0
+    print(f"\n[KẾT QUẢ SUY LUẬN]")
+    print(f"  • Độ trễ trung bình: {avg_latency:.2f} ms/câu")
+    print(f"  • File kết quả đã ghi tại: {output_path}")
+
+    # Đánh giá Span-level F1 bằng seqeval (src/evaluation/metrics.py)
+    metrics = compute_span_metrics(all_true_tags, all_pred_tags)
+    print(f"\n[SPAN-LEVEL STRICT METRICS (SEQEVAL)]")
+    print(f"  • Precision: {metrics['precision']:.4f}")
+    print(f"  • Recall   : {metrics['recall']:.4f}")
+    print(f"  • F1-score : {metrics['f1']:.4f}")
+    print(f"\n[BÁO CÁO CHI TIẾT THEO TỪNG THỰC THỂ]:\n")
+    print(metrics["report"])
+
+    metrics["avg_latency_ms"] = avg_latency
+    metrics["total_samples"] = total_sentences
+
+    # Lưu metrics tóm tắt ra file JSON cạnh file predictions
+    metrics_json_path = output_path.with_suffix(".json")
+    with open(metrics_json_path, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "precision": metrics["precision"],
+                "recall": metrics["recall"],
+                "f1": metrics["f1"],
+                "avg_latency_ms": avg_latency,
+                "total_samples": total_sentences,
+                "dataset": dataset,
+                "shot_type": shot_type,
+                "provider": provider,
+                "model": client.model,
+            },
+            f,
+            ensure_ascii=False,
+            indent=2,
+        )
+    print(f"  • Tóm tắt metrics đã lưu tại: {metrics_json_path}\n")
+
+    return metrics
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Đánh giá mô hình LLM In-Context Learning trên bài toán Vietnamese NER"
+    )
+    parser.add_argument(
+        "--input_file",
+        type=str,
+        default="data/processed/word/test.conll",
+        help="Đường dẫn file dữ liệu CoNLL",
+    )
+    parser.add_argument(
+        "--output_file",
+        type=str,
+        default="outputs/llm_predictions.txt",
+        help="Đường dẫn lưu kết quả dự đoán (Token True Pred)",
+    )
+    parser.add_argument(
+        "--dataset",
+        type=str,
+        default="phoner",
+        choices=["phoner", "vlsp"],
+        help="Tên bộ dữ liệu ('phoner' hoặc 'vlsp')",
+    )
+    parser.add_argument(
+        "--shot_type",
+        type=str,
+        default="few_shot",
+        choices=["few_shot", "zero_shot"],
+        help="Chiến lược prompt ('few_shot' hoặc 'zero_shot')",
+    )
+    parser.add_argument(
+        "--provider",
+        type=str,
+        default=None,
+        choices=["nvidia", "gemini", "groq", "openai", "mock"],
+        help=f"Nhà cung cấp LLM (mặc định: tự nhận theo --model hoặc '{DEFAULT_PROVIDER}')",
+    )
+    parser.add_argument(
+        "--model",
+        type=str,
+        default=None,
+        help=f"Tên mô hình (mặc định: '{DEFAULT_MODEL_ID}'; hỗ trợ: {', '.join(AVAILABLE_MODELS.keys())})",
+    )
+    parser.add_argument(
+        "--api_key",
+        type=str,
+        default=None,
+        help="API Key (nếu không truyền, script tự đọc từ file .env hoặc biến môi trường)",
+    )
+    parser.add_argument(
+        "--max_samples",
+        type=int,
+        default=None,
+        help="Số câu tối đa cần đánh giá (mặc định: toàn bộ tập dữ liệu)",
+    )
+    parser.add_argument(
+        "--delay",
+        type=float,
+        default=0.5,
+        help="Thời gian nghỉ (giây) giữa các request để tránh rate-limit",
+    )
+    parser.add_argument(
+        "--batch_size",
+        type=int,
+        default=1,
+        help="Số câu gộp chung trong 1 request (mặc định: 1; gợi ý: 10 để nhanh hơn ~10x)",
+    )
+
+    args = parser.parse_args()
+
+    run_evaluation(
+        input_file=args.input_file,
+        output_file=args.output_file,
+        dataset=args.dataset,
+        shot_type=args.shot_type,
+        provider=args.provider,
+        model=args.model,
+        api_key=args.api_key,
+        max_samples=args.max_samples,
+        delay=args.delay,
+        batch_size=args.batch_size,
+    )
+
+
+if __name__ == "__main__":
+    main()
