@@ -277,6 +277,8 @@ def main(
         record = {
             "epoch": ep,
             "train_loss": float(avg_loss),
+            "dev_precision": float(dev_metrics["precision"]),
+            "dev_recall": float(dev_metrics["recall"]),
             "dev_f1": float(dev_f1),
             "dev_macro_f1": float(dev_metrics["macro_f1"]),
             "lr": cur_lr,
