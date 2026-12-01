@@ -357,6 +357,25 @@ def main(
         wb_run.summary["f1"] = float(test_metrics["f1"])
         wb_run.summary["macro_f1"] = float(test_metrics["macro_f1"])
         wb_run.summary["avg_latency_ms"] = float(avg_latency_ms)
+        per_entity_rows = [
+            [
+                ent,
+                float(vals["precision"]),
+                float(vals["recall"]),
+                float(vals["f1"]),
+                int(vals["support"]),
+            ]
+            for ent, vals in sorted(test_metrics.get("per_entity", {}).items())
+        ]
+        if per_entity_rows:
+            wb_run.log(
+                {
+                    "per_entity_metrics": wandb.Table(
+                        columns=["entity", "precision", "recall", "f1", "support"],
+                        data=per_entity_rows,
+                    )
+                }
+            )
         wb_run.finish()
 
     return metrics_payload
