@@ -138,6 +138,11 @@ def main(
     use_crf: Optional[bool] = None,
     freeze_backbone: Optional[bool] = None,
     use_wandb: Optional[bool] = None,
+    lr: Optional[float] = None,
+    head_lr: Optional[float] = None,
+    dropout: Optional[float] = None,
+    batch_size: Optional[int] = None,
+    wandb_run_name: Optional[str] = None,
     tokenizer: Any | None = None,
     backbone: Any | None = None,
 ) -> Dict[str, Any]:
@@ -156,6 +161,16 @@ def main(
         cfg["model"]["freeze_backbone"] = bool(freeze_backbone)
     if use_wandb is not None:
         cfg["train"]["use_wandb"] = bool(use_wandb)
+    if lr is not None:
+        cfg["train"]["lr"] = float(lr)
+    if head_lr is not None:
+        cfg["train"]["head_lr"] = float(head_lr)
+    if dropout is not None:
+        cfg["model"]["dropout"] = float(dropout)
+    if batch_size is not None:
+        cfg["train"]["batch_size"] = int(batch_size)
+    if wandb_run_name is not None:
+        cfg["train"]["wandb_run_name"] = str(wandb_run_name)
 
     set_seed(cfg["train"]["seed"])
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -349,12 +364,17 @@ def main(
     print(f"Saved metrics to: {metrics_path}")
 
     if wb_run is not None:
-        wb_run.summary["best_dev_f1"] = float(best_f1)
-        wb_run.summary["precision"] = float(test_metrics["precision"])
-        wb_run.summary["recall"] = float(test_metrics["recall"])
-        wb_run.summary["f1"] = float(test_metrics["f1"])
-        wb_run.summary["macro_f1"] = float(test_metrics["macro_f1"])
-        wb_run.summary["avg_latency_ms"] = float(avg_latency_ms)
+        final_wb_metrics = {
+            "best_dev_f1": float(best_f1),
+            "precision": float(test_metrics["precision"]),
+            "recall": float(test_metrics["recall"]),
+            "f1": float(test_metrics["f1"]),
+            "macro_f1": float(test_metrics["macro_f1"]),
+            "avg_latency_ms": float(avg_latency_ms),
+        }
+        wb_run.log(final_wb_metrics)
+        for k, v in final_wb_metrics.items():
+            wb_run.summary[k] = v
         wb_run.finish()
 
     return metrics_payload
@@ -366,6 +386,11 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--out_dir", type=str, default=None)
     parser.add_argument("--epochs", type=int, default=None)
+    parser.add_argument("--lr", type=float, default=None)
+    parser.add_argument("--head_lr", type=float, default=None)
+    parser.add_argument("--dropout", type=float, default=None)
+    parser.add_argument("--batch_size", type=int, default=None)
+    parser.add_argument("--wandb_run_name", type=str, default=None)
     parser.add_argument(
         "--use_crf",
         type=lambda x: str(x).lower() in ("true", "1", "yes"),
@@ -386,4 +411,9 @@ if __name__ == "__main__":
         use_crf=args.use_crf,
         freeze_backbone=args.freeze_backbone,
         use_wandb=args.use_wandb,
+        lr=args.lr,
+        head_lr=args.head_lr,
+        dropout=args.dropout,
+        batch_size=args.batch_size,
+        wandb_run_name=args.wandb_run_name,
     )
