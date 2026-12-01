@@ -353,6 +353,133 @@ def analyze_span_errors(
     }
 
 
+def _strip_bio_prefix(tag: str) -> str:
+    if tag.startswith(("B-", "I-")):
+        return tag[2:]
+    return tag
+
+
+def compute_token_confusion_matrix(
+    pred_sents: Sequence[Sequence[Tuple[str, str, str]]],
+    labels: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
+    """Tính ma trận nhầm lẫn mức token (đã bỏ tiền tố B-/I-, giữ nhãn 'O')."""
+    pair_counts: Counter[Tuple[str, str]] = Counter()
+    observed = set()
+    for sent in pred_sents:
+        for _, g_tag, p_tag in sent:
+            g_clean = _strip_bio_prefix(str(g_tag))
+            p_clean = _strip_bio_prefix(str(p_tag))
+            pair_counts[(g_clean, p_clean)] += 1
+            observed.add(g_clean)
+            observed.add(p_clean)
+
+    if labels is not None:
+        label_list = [str(l) for l in labels]
+        for lbl in sorted(observed):
+            if lbl not in label_list:
+                label_list.append(lbl)
+    else:
+        non_o = sorted(l for l in observed if l != "O")
+        label_list = non_o + (["O"] if "O" in observed else [])
+
+    idx_map = {lbl: i for i, lbl in enumerate(label_list)}
+    n = len(label_list)
+    matrix = [[0] * n for _ in range(n)]
+    for (g_lbl, p_lbl), cnt in pair_counts.items():
+        matrix[idx_map[g_lbl]][idx_map[p_lbl]] = int(cnt)
+
+    return {"labels": label_list, "matrix": matrix}
+
+
+def build_sentence_error_records(
+    pred_sents: Sequence[Sequence[Tuple[str, str, str]]],
+) -> List[Dict[str, Any]]:
+    """Tạo danh sách từng câu gồm Câu gốc, Gold/Pred BIO, Gold/Pred Entities và phân loại tốt/xấu."""
+    all_true = [[item[1] for item in sent] for sent in pred_sents]
+    all_pred = [[item[2] for item in sent] for sent in pred_sents]
+
+    gold_entities = Entities(all_true, scheme=IOB2, suffix=False).entities
+    pred_entities = Entities(all_pred, scheme=IOB2, suffix=False).entities
+
+    records: List[Dict[str, Any]] = []
+    for sent_idx, (sent, g_ents, p_ents) in enumerate(
+        zip(pred_sents, gold_entities, pred_entities)
+    ):
+        tokens = [item[0] for item in sent]
+        gold_bio = [item[1] for item in sent]
+        pred_bio = [item[2] for item in sent]
+
+        g_spans: List[Span] = [(e.tag, e.start, e.end) for e in g_ents]
+        p_spans: List[Span] = [(e.tag, e.start, e.end) for e in p_ents]
+
+        # Match spans to classify sentence-level errors
+        p_lookup: Dict[Span, List[int]] = defaultdict(list)
+        for pi, p in enumerate(p_spans):
+            p_lookup[p].append(pi)
+        matched_g, matched_p = set(), set()
+        for gi, g in enumerate(g_spans):
+            if p_lookup[g]:
+                matched_g.add(gi)
+                matched_p.add(p_lookup[g].pop(0))
+
+        err_types: List[str] = []
+        rem_g = [gi for gi in range(len(g_spans)) if gi not in matched_g]
+        rem_p = [pi for pi in range(len(p_spans)) if pi not in matched_p]
+
+        p_by_bounds: Dict[Tuple[int, int], List[int]] = defaultdict(list)
+        for pi in rem_p:
+            p_by_bounds[(p_spans[pi][1], p_spans[pi][2])].append(pi)
+        for gi in rem_g:
+            bounds = (g_spans[gi][1], g_spans[gi][2])
+            if p_by_bounds[bounds]:
+                matched_g.add(gi)
+                matched_p.add(p_by_bounds[bounds].pop(0))
+                if "type_error" not in err_types:
+                    err_types.append("type_error")
+
+        rem_g = [gi for gi in range(len(g_spans)) if gi not in matched_g]
+        rem_p = [pi for pi in range(len(p_spans)) if pi not in matched_p]
+        for gi, pi in _greedy_match_overlapping(rem_g, rem_p, g_spans, p_spans, require_same_tag=True):
+            matched_g.add(gi)
+            matched_p.add(pi)
+            if "boundary_error" not in err_types:
+                err_types.append("boundary_error")
+
+        rem_g = [gi for gi in range(len(g_spans)) if gi not in matched_g]
+        rem_p = [pi for pi in range(len(p_spans)) if pi not in matched_p]
+        for gi, pi in _greedy_match_overlapping(rem_g, rem_p, g_spans, p_spans, require_same_tag=False):
+            matched_g.add(gi)
+            matched_p.add(pi)
+            if "boundary_and_type_error" not in err_types:
+                err_types.append("boundary_and_type_error")
+
+        if any(gi not in matched_g for gi in range(len(g_spans))):
+            err_types.append("false_negative")
+        if any(pi not in matched_p for pi in range(len(p_spans))):
+            err_types.append("false_positive")
+
+        records.append(
+            {
+                "sent_idx": sent_idx,
+                "status": "good" if not err_types else "bad",
+                "error_types": err_types,
+                "sentence": " ".join(tokens),
+                "gold_bio": gold_bio,
+                "pred_bio": pred_bio,
+                "gold_entities": [
+                    {"text": _span_text(tokens, e.start, e.end), "label": e.tag, "start": e.start, "end": e.end}
+                    for e in g_ents
+                ],
+                "pred_entities": [
+                    {"text": _span_text(tokens, e.start, e.end), "label": e.tag, "start": e.start, "end": e.end}
+                    for e in p_ents
+                ],
+            }
+        )
+    return records
+
+
 def run_error_analysis(
     pred_path: str | Path,
     train_path: Optional[str | Path] = None,

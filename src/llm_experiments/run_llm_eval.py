@@ -19,8 +19,20 @@ ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from scripts.analyze_oov import compute_oov_metrics
 from src.data_loader.conll_dataset import read_conll
 from src.evaluation.metrics import compute_span_metrics
+from src.evaluation.wandb_logger import (
+    build_run_metadata,
+    infer_data_level,
+    init_wandb_run,
+    log_final_evaluation,
+)
+from src.llm_experiments.error_analysis import (
+    analyze_span_errors,
+    build_sentence_error_records,
+    compute_token_confusion_matrix,
+)
 from src.llm_experiments.parser import (
     parse_batch_llm_response_to_bio,
     parse_llm_response_to_bio,
@@ -276,6 +288,12 @@ def run_evaluation(
     max_samples: Optional[int] = None,
     delay: float = 0.5,
     batch_size: int = 1,
+    train_conll: Optional[str | Path] = None,
+    use_wandb: bool = False,
+    wandb_project: str = "vietnamese-ner",
+    wandb_entity: Optional[str] = None,
+    wandb_run_name: Optional[str] = None,
+    wandb_group: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Chạy thực nghiệm đánh giá LLM trên tập CoNLL và lưu kết quả theo chuẩn nhóm.
@@ -393,32 +411,112 @@ def run_evaluation(
     print(f"  • Precision: {metrics['precision']:.4f}")
     print(f"  • Recall   : {metrics['recall']:.4f}")
     print(f"  • F1-score : {metrics['f1']:.4f}")
+    print(f"  • Macro F1 : {metrics['macro_f1']:.4f}")
     print(f"\n[BÁO CÁO CHI TIẾT THEO TỪNG THỰC THỂ]:\n")
     print(metrics["report"])
 
+    pred_sents = [
+        list(zip(toks, t_tags, p_tags))
+        for toks, t_tags, p_tags in zip(all_tokens, all_true_tags, all_pred_tags)
+    ]
+    err_analysis = analyze_span_errors(pred_sents, max_examples_per_type=5)
+    error_counts = err_analysis["counts"]
+    error_examples = err_analysis["examples"]
+
+    in_vocab_f1: Optional[float] = None
+    oov_f1: Optional[float] = None
+    train_path = Path(train_conll) if train_conll else (input_path.parent / "train.conll")
+    if train_path.exists():
+        train_sents = read_conll(train_path)
+        train_vocab = {tok.lower() for toks, _ in train_sents for tok in toks}
+        oov_res = compute_oov_metrics(pred_sents, train_vocab, lower=True)
+        in_vocab_f1 = float(oov_res["in_vocab"]["f1"])
+        oov_f1 = float(oov_res["oov"]["f1"])
+
+    data_level = infer_data_level(path_hint=str(input_path))
+    default_group, run_tags = build_run_metadata(
+        model_family="llm",
+        level=data_level,
+        extra_tags=[f"shot:{shot_type}", f"provider:{provider}", f"dataset:{dataset}"],
+    )
+
     metrics["avg_latency_ms"] = avg_latency
     metrics["total_samples"] = total_sentences
+    metrics["eval_samples"] = total_sentences
+    metrics["in_vocab_f1"] = in_vocab_f1
+    metrics["oov_f1"] = oov_f1
+    metrics["error_counts"] = error_counts
+    metrics["error_examples"] = error_examples
+
+    sentence_records = build_sentence_error_records(pred_sents)
+    confusion_matrix = compute_token_confusion_matrix(pred_sents)
+
+    llm_payload = {
+        "precision": float(metrics["precision"]),
+        "recall": float(metrics["recall"]),
+        "f1": float(metrics["f1"]),
+        "macro_f1": float(metrics["macro_f1"]),
+        "in_vocab_f1": in_vocab_f1,
+        "oov_f1": oov_f1,
+        "per_entity": metrics["per_entity"],
+        "error_counts": error_counts,
+        "error_examples": error_examples,
+        "confusion_matrix": confusion_matrix,
+        "avg_latency_ms": float(avg_latency),
+        "total_samples": total_sentences,
+        "eval_samples": total_sentences,
+        "dataset": dataset,
+        "data_level": data_level,
+        "shot_type": shot_type,
+        "provider": provider,
+        "model": client.model,
+        "batch_size": batch_size,
+        "model_family": "llm",
+        "tags": run_tags,
+    }
 
     # Lưu metrics tóm tắt ra file JSON cạnh file predictions
     metrics_json_path = output_path.with_suffix(".json")
     with open(metrics_json_path, "w", encoding="utf-8") as f:
-        json.dump(
-            {
-                "precision": metrics["precision"],
-                "recall": metrics["recall"],
-                "f1": metrics["f1"],
-                "avg_latency_ms": avg_latency,
-                "total_samples": total_sentences,
-                "dataset": dataset,
-                "shot_type": shot_type,
+        json.dump(llm_payload, f, ensure_ascii=False, indent=2)
+    print(f"  • Tóm tắt metrics đã lưu tại: {metrics_json_path}\n")
+
+    sent_json_path = output_path.with_name(f"{output_path.stem}_sentences.json")
+    with open(sent_json_path, "w", encoding="utf-8") as f:
+        json.dump(sentence_records, f, ensure_ascii=False, indent=2)
+
+    if use_wandb:
+        wb_run = init_wandb_run(
+            project=wandb_project,
+            entity=wandb_entity,
+            name=wandb_run_name or output_path.stem,
+            group=wandb_group or default_group,
+            job_type="eval",
+            tags=run_tags,
+            config={
+                "model_family": "llm",
                 "provider": provider,
                 "model": client.model,
+                "dataset": dataset,
+                "data_level": data_level,
+                "shot_type": shot_type,
+                "batch_size": batch_size,
+                "max_samples": max_samples,
+                "total_samples": total_sentences,
+                "input_file": str(input_path),
             },
-            f,
-            ensure_ascii=False,
-            indent=2,
         )
-    print(f"  • Tóm tắt metrics đã lưu tại: {metrics_json_path}\n")
+        if wb_run is not None:
+            log_final_evaluation(
+                wb_run,
+                summary_metrics=llm_payload,
+                per_entity=metrics["per_entity"],
+                error_counts=error_counts,
+                error_examples=error_examples,
+                sentence_records=sentence_records,
+                confusion_matrix=confusion_matrix,
+            )
+            wb_run.finish()
 
     return metrics
 
@@ -490,6 +588,41 @@ def main():
         default=1,
         help="Số câu gộp chung trong 1 request (mặc định: 1; gợi ý: 10 để nhanh hơn ~10x)",
     )
+    parser.add_argument(
+        "--train_conll",
+        type=str,
+        default=None,
+        help="File train.conll để tính In-Vocab / OOV F1 (mặc định: tự tìm cùng thư mục input_file)",
+    )
+    parser.add_argument(
+        "--use_wandb",
+        action="store_true",
+        help="Bật logging kết quả đánh giá LLM lên Weights & Biases",
+    )
+    parser.add_argument(
+        "--wandb_project",
+        type=str,
+        default="vietnamese-ner",
+        help="Tên project W&B",
+    )
+    parser.add_argument(
+        "--wandb_entity",
+        type=str,
+        default=None,
+        help="Username hoặc Team trên W&B (tùy chọn)",
+    )
+    parser.add_argument(
+        "--wandb_run_name",
+        type=str,
+        default=None,
+        help="Tên run trên W&B (mặc định: tên file output)",
+    )
+    parser.add_argument(
+        "--wandb_group",
+        type=str,
+        default=None,
+        help="Tên group trên W&B (mặc định: llm-<level>)",
+    )
 
     args = parser.parse_args()
 
@@ -504,6 +637,12 @@ def main():
         max_samples=args.max_samples,
         delay=args.delay,
         batch_size=args.batch_size,
+        train_conll=args.train_conll,
+        use_wandb=args.use_wandb,
+        wandb_project=args.wandb_project,
+        wandb_entity=args.wandb_entity,
+        wandb_run_name=args.wandb_run_name,
+        wandb_group=args.wandb_group,
     )
 
 

@@ -1,14 +1,16 @@
 from __future__ import annotations
 
+import json
 import sys
 from collections import Counter
 from pathlib import Path
-import numpy as np
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT_DIR))
 
 from src.data_loader.conll_dataset import read_conll
+from src.evaluation.wandb_logger import compute_split_stats
+import numpy as np
 
 
 def analyze_split(name: str, path: Path):
@@ -20,6 +22,8 @@ def analyze_split(name: str, path: Path):
 
     tag_counter = Counter(all_tags)
     entity_tags = {t: c for t, c in tag_counter.items() if t != "O"}
+    span_stats = compute_split_stats(sents)
+    entity_counts = span_stats["entity_counts"]
 
     print(f"\n=======================================================")
     print(f"📊 THỐNG KÊ TẬP DỮ LIỆU: {name.upper()} ({path.relative_to(ROOT_DIR)})")
@@ -48,10 +52,15 @@ def analyze_split(name: str, path: Path):
                 invalid_transitions += 1
             prev = t
     print(f"\n🛡️  Kiểm tra BIO: Số chuyển tiếp I- không hợp lệ = {invalid_transitions}")
+    print(f"\n📦 Tổng số thực thể (Entity spans IOB2): {span_stats['num_entities']:,}")
+    for ent_type, cnt in sorted(entity_counts.items(), key=lambda x: (-x[1], x[0])):
+        print(f"   - {ent_type:<28}: {cnt:>6,}")
 
     return {
         "sents": num_sents,
         "tokens": len(all_tokens),
+        "entities": span_stats["num_entities"],
+        "entity_counts": entity_counts,
         "lengths": lengths,
         "tags": tag_counter,
     }
@@ -59,23 +68,51 @@ def analyze_split(name: str, path: Path):
 
 def main():
     print("=== PHÂN TÍCH KHÁM PHÁ DỮ LIỆU (EDA) PHONER_COVID19 ===")
-    data_dir = ROOT_DIR / "data" / "processed" / "word"
+    dataset_stats = {}
 
-    tr_stat = analyze_split("Train (Word-level)", data_dir / "train.conll")
-    dv_stat = analyze_split("Dev (Word-level)", data_dir / "dev.conll")
-    te_stat = analyze_split("Test (Word-level)", data_dir / "test.conll")
+    for level in ("word", "syllable"):
+        data_dir = ROOT_DIR / "data" / "processed" / level
+        if not data_dir.exists():
+            continue
 
-    # Tính OOV rate của Dev và Test so với Train
-    train_sents = read_conll(data_dir / "train.conll")
-    train_vocab = {t.lower() for toks, _ in train_sents for t in toks}
+        level_stats = {}
+        for split in ("train", "dev", "test"):
+            split_path = data_dir / f"{split}.conll"
+            if not split_path.exists():
+                continue
+            res = analyze_split(f"{split.capitalize()} ({level}-level)", split_path)
+            level_stats[split] = {
+                "num_sents": res["sents"],
+                "num_tokens": res["tokens"],
+                "num_entities": res["entities"],
+                "entity_counts": res["entity_counts"],
+            }
 
-    for split_name, path in [("Dev", data_dir / "dev.conll"), ("Test", data_dir / "test.conll")]:
-        sents = read_conll(path)
-        tokens = [t.lower() for toks, _ in sents for t in toks]
-        oov_tokens = [t for t in tokens if t not in train_vocab]
-        oov_rate = len(oov_tokens) / len(tokens) * 100
-        print(f"\n🔍 Tỉ lệ từ ngoài từ vựng (OOV rate) của tập {split_name} so với Train:")
-        print(f"   {len(oov_tokens):,} / {len(tokens):,} tokens ({oov_rate:.2f}%)")
+        if level_stats:
+            dataset_stats[level] = level_stats
+
+        # Tính OOV rate của Dev và Test so với Train
+        train_path = data_dir / "train.conll"
+        if train_path.exists():
+            train_sents = read_conll(train_path)
+            train_vocab = {t.lower() for toks, _ in train_sents for t in toks}
+
+            for split_name in ("dev", "test"):
+                path = data_dir / f"{split_name}.conll"
+                if not path.exists():
+                    continue
+                sents = read_conll(path)
+                tokens = [t.lower() for toks, _ in sents for t in toks]
+                oov_tokens = [t for t in tokens if t not in train_vocab]
+                oov_rate = len(oov_tokens) / max(1, len(tokens)) * 100
+                print(f"\n🔍 Tỉ lệ từ ngoài từ vựng (OOV rate) của tập {split_name.capitalize()} ({level}) so với Train:")
+                print(f"   {len(oov_tokens):,} / {len(tokens):,} tokens ({oov_rate:.2f}%)")
+
+    out_path = ROOT_DIR / "outputs" / "dataset_stats.json"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(dataset_stats, f, ensure_ascii=False, indent=2)
+    print(f"\n💾 Đã xuất thống kê dữ liệu đầy đủ tại: {out_path}")
 
 
 if __name__ == "__main__":
