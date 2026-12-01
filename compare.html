@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>So Sánh 3 Mô Hình NER Tiếng Việt | VietnameseNER</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #2d3a4f;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --purple: #a855f7;
+      --rose: #f43f5e;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 15% 0%, #172554 0%, transparent 40%), var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 24px 16px 64px;
+    }
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    /* Header */
+    header {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 28px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    header::before {
+      content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+      background: linear-gradient(90deg, var(--accent), var(--green), var(--purple));
+    }
+    .title-area h1 { font-size: 1.65rem; font-weight: 800; letter-spacing: -0.02em; }
+    .title-area p { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+    .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.primary { background: var(--accent); color: #0b1120; border-color: var(--accent); }
+    .btn.primary:hover { opacity: 0.9; color: #0b1120; }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+    .tab {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 9px 18px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active { background: rgba(56, 189, 248, 0.14); color: var(--accent); border-color: var(--accent); }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* KPI Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+    .kpi-val { font-size: 1.7rem; font-weight: 800; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); }
+
+    /* Panels */
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 20px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .card-head h2 { font-size: 1.1rem; font-weight: 700; }
+    .pill-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      padding: 5px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); cursor: pointer;
+    }
+    .pill.active { background: rgba(56, 189, 248, 0.16); color: var(--accent); border-color: var(--accent); }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 11px 12px; text-align: right; border-bottom: 1px solid rgba(255,255,255,0.06); white-space: nowrap; }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th {
+      color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.05em;
+      cursor: pointer; user-select: none;
+    }
+    th:hover { color: var(--accent); }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .mono { font-family: var(--mono); }
+    .tag {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+    }
+    .tag-bilstm { background: rgba(56,189,248,0.15); color: #38bdf8; }
+    .tag-trans { background: rgba(16,185,129,0.15); color: #34d399; }
+    .tag-llm { background: rgba(168,85,247,0.15); color: #c084fc; }
+    .best-cell { color: #34d399; font-weight: 700; }
+
+    /* Charts */
+    .charts-2col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+    .bar-row { display: grid; grid-template-columns: 165px 1fr 62px; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 0.84rem; }
+    .bar-track { height: 14px; background: #0f172a; border-radius: 999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05); }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s ease; }
+
+    /* Heatmap / Per-Entity */
+    .heat-cell { border-radius: 6px; padding: 4px 8px; font-weight: 600; display: inline-block; min-width: 58px; text-align: center; }
+
+    /* Inspector */
+    .inspector-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .model-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .model-box h4 { font-size: 0.9rem; margin-bottom: 10px; display: flex; justify-content: space-between; }
+    .ent-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 8px; margin: 3px; border-radius: 6px; font-size: 0.82rem;
+      border: 1px solid rgba(255,255,255,0.12); background: var(--panel-2);
+    }
+    .ent-lbl { font-size: 0.68rem; font-weight: 800; color: var(--accent); text-transform: uppercase; }
+    .sent-nav { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    input[type="number"], select {
+      background: #0f172a; color: var(--text); border: 1px solid var(--border);
+      padding: 7px 10px; border-radius: 8px; font-size: 0.85rem;
+    }
+    .note { color: var(--muted); font-size: 0.83rem; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="title-area">
+      <h1>So Sánh 3 Trường Phái Mô Hình — Vietnamese NER</h1>
+      <p>Tập dữ liệu <strong>PhoNER_COVID19</strong> (Test: 3.000 câu, 11.735 thực thể chuẩn, Span-level Strict IOB2)</p>
+    </div>
+    <div class="toolbar">
+      <label class="btn" title="Nạp file outputs/comparison_metrics.json mới nếu bạn vừa chạy thêm mô hình">
+        📂 Import JSON Metrics
+        <input type="file" id="jsonUpload" accept=".json" hidden>
+      </label>
+      <button class="btn primary" onclick="resetDefaultData()">↻ Dữ liệu mặc định</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('overview', this)">1. Tổng quan & Bảng xếp hạng</button>
+    <button class="tab" onclick="switchTab('entities', this)">2. Chi tiết 10 loại thực thể</button>
+    <button class="tab" onclick="switchTab('inspector', this)">3. Kiểm tra từng câu (TSV Side-by-Side)</button>
+  </div>
+
+  <!-- TAB 1: OVERVIEW -->
+  <div id="tab-overview" class="view active">
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Bảng So Sánh Toàn Diện (Click tiêu đề cột để sắp xếp)</h2>
+        <div class="pill-group" id="branchFilters">
+          <span class="pill active" onclick="setBranchFilter('all', this)">Tất cả</span>
+          <span class="pill" onclick="setBranchFilter('bilstm', this)">Nhánh 1: BiLSTM-CRF</span>
+          <span class="pill" onclick="setBranchFilter('transformer', this)">Nhánh 2: Transformers</span>
+          <span class="pill" onclick="setBranchFilter('llm', this)">Nhánh 3: LLM</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="compTable">
+          <thead>
+            <tr>
+              <th onclick="sortBy('model')">Mô hình ⇅</th>
+              <th onclick="sortBy('branch')">Trường phái ⇅</th>
+              <th onclick="sortBy('best_dev_f1')">Dev F1 ⇅</th>
+              <th onclick="sortBy('precision')">Test P ⇅</th>
+              <th onclick="sortBy('recall')">Test R ⇅</th>
+              <th onclick="sortBy('f1')">Test F1 ⇅</th>
+              <th onclick="sortBy('macro_f1')">Macro F1 ⇅</th>
+              <th onclick="sortBy('in_vocab_f1')">In-Vocab F1 ⇅</th>
+              <th onclick="sortBy('oov_f1')">OOV F1 ⇅</th>
+              <th onclick="sortBy('avg_latency_ms')">Latency (ms/câu) ⇅</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="charts-2col">
+      <div class="card">
+        <div class="card-head">
+          <h2>So Sánh Chỉ Số F1 (%)</h2>
+          <div class="pill-group" id="metricToggle">
+            <span class="pill active" onclick="setBarMetric('f1', this)">Test Micro F1</span>
+            <span class="pill" onclick="setBarMetric('macro_f1', this)">Macro F1</span>
+            <span class="pill" onclick="setBarMetric('in_vocab_f1', this)">In-Vocab F1</span>
+            <span class="pill" onclick="setBarMetric('oov_f1', this)">OOV F1</span>
+          </div>
+        </div>
+        <div id="f1Bars"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Đánh Đổi Tốc Độ vs. Độ Chính Xác (Latency ms/câu)</h2>
+        </div>
+        <div id="latencyBars"></div>
+        <p class="note" style="margin-top:12px;">
+          💡 <strong>BiLSTM-CRF</strong> nhanh gấp <strong>~2.5x</strong> so với PhoBERT và <strong>~3.2x</strong> so với XLM-R (`1.542 ms` vs `3.945 ms` / `5.000 ms`), đồng thời chỉ kém PhoBERT-CRF `3.56` điểm F1 dù huấn luyện hoàn toàn từ đầu (`4.24M` tham số).
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: PER-ENTITY -->
+  <div id="tab-entities" class="view">
+    <div class="card">
+      <div class="card-head">
+        <h2>Ma Trận F1 (%) Theo Từng Loại Thực Thể (10 lớp PhoNER_COVID19)</h2>
+        <select id="entityMetricSelect" onchange="renderEntityTable()">
+          <option value="f1">Hiển thị: F1-Score (%)</option>
+          <option value="precision">Hiển thị: Precision (%)</option>
+          <option value="recall">Hiển thị: Recall (%)</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table id="entityTable"></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: TSV INSPECTOR -->
+  <div id="tab-inspector" class="view">
+    <div class="card">
+      <div class="card-head">
+        <h2>Kiểm Tra Dự Đoán Từng Câu (Nạp File <code>test_pred.tsv</code>)</h2>
+        <span class="note">Định dạng chuẩn nhóm: <code>Token \t True_Tag \t Pred_Tag</code></span>
+      </div>
+      <div class="toolbar" style="margin-bottom: 16px;">
+        <label class="btn">📥 Nạp BiLSTM-CRF (.tsv)<input type="file" accept=".tsv,.txt" hidden onchange="loadTSV('BiLSTM-CRF', this)"></label>
+        <label class="btn">📥 Nạp PhoBERT / XLM-R (.tsv)<input type="file" accept=".tsv,.txt" hidden onchange="loadTSV('Transformer', this)"></label>
+        <label class="btn">📥 Nạp LLM (.tsv)<input type="file" accept=".tsv,.txt" hidden onchange="loadTSV('LLM', this)"></label>
+      </div>
+      <div class="sent-nav">
+        <button class="btn" onclick="stepSent(-1)">← Câu trước</button>
+        <span>Câu số: <input type="number" id="sentIdxInput" value="0" min="0" style="width:90px" onchange="renderInspector()"></span>
+        <button class="btn" onclick="stepSent(1)">Câu sau →</button>
+        <button class="btn" onclick="jumpMismatch()">⚡ Tìm câu có khác biệt</button>
+        <span class="note" id="tsvStatus">Đang hiển thị ví dụ minh họa mẫu (nạp file .tsv thật để xem toàn bộ 3.000 câu test).</span>
+      </div>
+      <div id="inspectorSentence" style="margin-top: 16px; padding: 14px; background: #0f172a; border-radius: 10px; border: 1px solid var(--border); font-size: 1rem;"></div>
+      <div class="inspector-grid" id="inspectorCards"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// Dữ liệu thực tế tổng hợp từ checkpoints/bilstm_crf/metrics.json, analyze_oov.py & outputs/comparison_metrics.json
+const DEFAULT_MODELS = [
+  {
+    model: "bilstm-crf (full)",
+    branch: "bilstm",
+    branchLabel: "Nhánh 1: BiLSTM-CRF",
+    precision: 0.9270098123601308,
+    recall: 0.9177673625905411,
+    f1: 0.9223654348477711,
+    macro_f1: 0.8886,
+    best_dev_f1: 0.9297456887874925,
+    avg_latency_ms: 1.5419980333341907,
+    in_vocab_f1: 0.9388,
+    oov_f1: 0.7941,
+    per_entity: {
+      AGE: { precision: 0.9575, recall: 0.9674, f1: 0.9624, support: 582 },
+      DATE: { precision: 0.9662, recall: 0.9849, f1: 0.9754, support: 1654 },
+      GENDER: { precision: 0.9399, recall: 0.9481, f1: 0.9440, support: 462 },
+      JOB: { precision: 0.7007, recall: 0.5549, f1: 0.6194, support: 173 },
+      LOCATION: { precision: 0.9111, recall: 0.9203, f1: 0.9156, support: 4441 },
+      NAME: { precision: 0.9118, recall: 0.8774, f1: 0.8942, support: 318 },
+      ORGANIZATION: { precision: 0.8970, recall: 0.8016, f1: 0.8466, support: 771 },
+      PATIENT_ID: { precision: 0.9700, recall: 0.9845, f1: 0.9772, support: 2005 },
+      SYMPTOM_AND_DISEASE: { precision: 0.8766, recall: 0.8063, f1: 0.8400, support: 1136 },
+      TRANSPORTATION: { precision: 0.9444, recall: 0.8808, f1: 0.9115, support: 193 }
+    }
+  },
+  {
+    model: "phobert-word-crf",
+    branch: "transformer",
+    branchLabel: "Nhánh 2: Transformer",
+    precision: 0.9572096980008507,
+    recall: 0.9588410737111206,
+    f1: 0.9580246913580247,
+    macro_f1: 0.944930236464639,
+    best_dev_f1: 0.9615179048637091,
+    avg_latency_ms: 3.945394376000119,
+    in_vocab_f1: 0.9623552123552124,
+    oov_f1: 0.9256317689530684,
+    per_entity: {
+      AGE: { precision: 0.9845626072041166, recall: 0.9862542955326461, f1: 0.9854077253218884, support: 582 },
+      DATE: { precision: 0.9879518072289156, recall: 0.9915356711003628, f1: 0.9897404948702474, support: 1654 },
+      GENDER: { precision: 0.9698275862068966, recall: 0.974025974025974, f1: 0.9719222462203023, support: 462 },
+      JOB: { precision: 0.8081395348837209, recall: 0.8034682080924855, f1: 0.8057971014492752, support: 173 },
+      LOCATION: { precision: 0.9579586330935251, recall: 0.9594685881558208, f1: 0.9587130160872989, support: 4441 },
+      NAME: { precision: 0.9504643962848297, recall: 0.9654088050314465, f1: 0.9578783151326052, support: 318 },
+      ORGANIZATION: { precision: 0.9040920716112532, recall: 0.9169909208819714, f1: 0.9104958145524791, support: 771 },
+      PATIENT_ID: { precision: 0.9811320754716981, recall: 0.9855361596009975, f1: 0.9833291863647674, support: 2005 },
+      SYMPTOM_AND_DISEASE: { precision: 0.9029649595687331, recall: 0.8846830985915493, f1: 0.8937305469097377, support: 1136 },
+      TRANSPORTATION: { precision: 0.9846938775510204, recall: 1.0, f1: 0.9922879177377892, support: 193 }
+    }
+  },
+  {
+    model: "phobert-word-linear",
+    branch: "transformer",
+    branchLabel: "Nhánh 2: Transformer",
+    precision: 0.956986488797674,
+    recall: 0.9536429484448232,
+    f1: 0.9553117930769559,
+    macro_f1: 0.9414464939779501,
+    best_dev_f1: 0.9639102778707733,
+    avg_latency_ms: 3.679398404333218,
+    in_vocab_f1: 0.959338587245564,
+    oov_f1: 0.9249817916970138,
+    per_entity: {
+      AGE: { precision: 0.9755671902268761, recall: 0.9604810996563574, f1: 0.967965367965368, support: 582 },
+      DATE: { precision: 0.9867549668874173, recall: 0.9909310761789601, f1: 0.9888386123680242, support: 1654 },
+      GENDER: { precision: 0.9801762114537445, recall: 0.9632034632034632, f1: 0.9716157205240175, support: 462 },
+      JOB: { precision: 0.8323353293413174, recall: 0.8034682080924855, f1: 0.8176470588235294, support: 173 },
+      LOCATION: { precision: 0.9558260085643453, recall: 0.954965097950912, f1: 0.9553953593151612, support: 4441 },
+      NAME: { precision: 0.937888198757764, recall: 0.949685534591195, f1: 0.94375, support: 318 },
+      ORGANIZATION: { precision: 0.9142480211081794, recall: 0.8988326848249028, f1: 0.9064748201438849, support: 771 },
+      PATIENT_ID: { precision: 0.9787234042553191, recall: 0.9865336658354115, f1: 0.9826130153999006, support: 2005 },
+      SYMPTOM_AND_DISEASE: { precision: 0.9077757685352622, recall: 0.8838028169014085, f1: 0.8956289027653881, support: 1136 },
+      TRANSPORTATION: { precision: 0.9794871794871794, recall: 0.9896373056994818, f1: 0.9845360824742267, support: 193 }
+    }
+  },
+  {
+    model: "xlmr-syllable-linear",
+    branch: "transformer",
+    branchLabel: "Nhánh 2: Transformer",
+    precision: 0.9467390382495123,
+    recall: 0.9512569237324243,
+    f1: 0.9489926039275695,
+    macro_f1: 0.9320971433082754,
+    best_dev_f1: 0.9567773398356603,
+    avg_latency_ms: 4.9997889566666345,
+    in_vocab_f1: 0.9516387806555121,
+    oov_f1: 0.9152542372881356,
+    per_entity: {
+      AGE: { precision: 0.9678510998307953, recall: 0.9828178694158075, f1: 0.9752770673486786, support: 582 },
+      DATE: { precision: 0.9861612515042117, recall: 0.9909310761789601, f1: 0.9885404101326899, support: 1654 },
+      GENDER: { precision: 0.9494736842105264, recall: 0.9761904761904762, f1: 0.9626467449306296, support: 462 },
+      JOB: { precision: 0.7584269662921348, recall: 0.7803468208092486, f1: 0.7692307692307693, support: 173 },
+      LOCATION: { precision: 0.9451656222023277, recall: 0.950911956766494, f1: 0.9480300819396116, support: 4441 },
+      NAME: { precision: 0.9495268138801262, recall: 0.9465408805031447, f1: 0.9480314960629921, support: 318 },
+      ORGANIZATION: { precision: 0.8932806324110671, recall: 0.8793774319066148, f1: 0.8862745098039215, support: 771 },
+      PATIENT_ID: { precision: 0.9781529294935452, recall: 0.9825436408977556, f1: 0.9803433689972629, support: 2005 },
+      SYMPTOM_AND_DISEASE: { precision: 0.8870255957634599, recall: 0.8846830985915493, f1: 0.8858527985896871, support: 1136 },
+      TRANSPORTATION: { precision: 0.9742268041237113, recall: 0.9792746113989638, f1: 0.9767441860465116, support: 193 }
+    }
+  },
+  {
+    model: "phobert-word-frozen",
+    branch: "transformer",
+    branchLabel: "Nhánh 2: Transformer",
+    precision: 0.8627551020408163,
+    recall: 0.8645930975713677,
+    f1: 0.8636731219408385,
+    macro_f1: 0.8191363987005804,
+    best_dev_f1: 0.8649081803005009,
+    avg_latency_ms: 3.8373546780000347,
+    in_vocab_f1: 0.8717164963224759,
+    oov_f1: 0.797809933515839,
+    per_entity: {
+      AGE: { precision: 0.8693009118541033, recall: 0.9828178694158075, f1: 0.9225806451612902, support: 582 },
+      DATE: { precision: 0.9804996953077392, recall: 0.9727932285368803, f1: 0.9766312594840668, support: 1654 },
+      GENDER: { precision: 0.8823529411764706, recall: 0.9415584415584416, f1: 0.9109947643979058, support: 462 },
+      JOB: { precision: 0.49624060150375937, recall: 0.3815028901734104, f1: 0.43137254901960775, support: 173 },
+      LOCATION: { precision: 0.8264282599215003, recall: 0.8534113938302185, f1: 0.8397031128835715, support: 4441 },
+      NAME: { precision: 0.9081967213114754, recall: 0.8710691823899371, f1: 0.8892455858747995, support: 318 },
+      ORGANIZATION: { precision: 0.5851216022889842, recall: 0.5304798962386511, f1: 0.5564625850340135, support: 771 },
+      PATIENT_ID: { precision: 0.9654320987654321, recall: 0.9750623441396509, f1: 0.9702233250620347, support: 2005 },
+      SYMPTOM_AND_DISEASE: { precision: 0.8331726133076182, recall: 0.7605633802816901, f1: 0.7952139898757479, support: 1136 },
+      TRANSPORTATION: { precision: 0.9234972677595629, recall: 0.8756476683937824, f1: 0.898936170212766, support: 193 }
+    }
+  },
+  {
+    model: "llm-few-shot (chưa nạp)",
+    branch: "llm",
+    branchLabel: "Nhánh 3: LLM",
+    precision: null, recall: null, f1: null, macro_f1: null,
+    best_dev_f1: null, avg_latency_ms: null, in_vocab_f1: null, oov_f1: null,
+    per_entity: {}
+  }
+];
+
+let models = JSON.parse(JSON.stringify(DEFAULT_MODELS));
+let currentFilter = 'all';
+let sortKey = 'f1';
+let sortAsc = false;
+let barMetric = 'f1';
+
+const ENTITIES = ["PATIENT_ID", "DATE", "AGE", "GENDER", "LOCATION", "TRANSPORTATION", "NAME", "ORGANIZATION", "SYMPTOM_AND_DISEASE", "JOB"];
+
+const fmtPct = v => (v == null ? "—" : (v * 100).toFixed(2) + "%");
+const fmtMs = v => (v == null ? "—" : v.toFixed(3));
+
+function switchTab(id, el) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  el.classList.add('active');
+}
+
+function setBranchFilter(branch, el) {
+  currentFilter = branch;
+  document.querySelectorAll('#branchFilters .pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  renderAll();
+}
+
+function setBarMetric(metric, el) {
+  barMetric = metric;
+  document.querySelectorAll('#metricToggle .pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  renderBars();
+}
+
+function sortBy(key) {
+  if (sortKey === key) sortAsc = !sortAsc;
+  else { sortKey = key; sortAsc = key === 'avg_latency_ms' || key === 'model'; }
+  renderTable();
+}
+
+function renderKPIs() {
+  const valid = models.filter(m => m.f1 != null);
+  const bestF1 = valid.reduce((a, b) => (b.f1 > a.f1 ? b : a), valid[0]);
+  const bestOOV = valid.reduce((a, b) => ((b.oov_f1 || 0) > (a.oov_f1 || 0) ? b : a), valid[0]);
+  const fastest = valid.reduce((a, b) => ((b.avg_latency_ms || 1e9) < (a.avg_latency_ms || 1e9) ? b : a), valid[0]);
+  const bilstm = valid.find(m => m.branch === 'bilstm');
+  const gap = (bestF1 && bilstm) ? ((bestF1.f1 - bilstm.f1) * 100).toFixed(2) : "—";
+
+  document.getElementById('kpiGrid').innerHTML = `
+    <div class="kpi">
+      <div class="kpi-label">Test F1 Cao Nhất</div>
+      <div class="kpi-val" style="color:var(--green)">${fmtPct(bestF1?.f1)}</div>
+      <div class="kpi-sub">${bestF1?.model || "—"}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">OOV F1 Cao Nhất</div>
+      <div class="kpi-val" style="color:var(--purple)">${fmtPct(bestOOV?.oov_f1)}</div>
+      <div class="kpi-sub">${bestOOV?.model || "—"}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Nhanh Nhất (Latency)</div>
+      <div class="kpi-val" style="color:var(--accent)">${fmtMs(fastest?.avg_latency_ms)} ms</div>
+      <div class="kpi-sub">${fastest?.model || "—"} (câu)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Khoảng Cách BiLSTM vs. SOTA</div>
+      <div class="kpi-val" style="color:var(--amber)">${gap} điểm</div>
+      <div class="kpi-sub">BiLSTM-CRF (${fmtPct(bilstm?.f1)}) vs. ${bestF1?.model}</div>
+    </div>
+  `;
+}
+
+function renderTable() {
+  const filtered = models.filter(m => currentFilter === 'all' || m.branch === currentFilter);
+  filtered.sort((a, b) => {
+    const va = a[sortKey], vb = b[sortKey];
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    if (typeof va === 'string') return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+    return sortAsc ? va - vb : vb - va;
+  });
+
+  const maxF1 = Math.max(...models.map(m => m.f1 || 0));
+  const minLat = Math.min(...models.filter(m => m.avg_latency_ms != null).map(m => m.avg_latency_ms));
+
+  const tbody = document.querySelector('#compTable tbody');
+  tbody.innerHTML = filtered.map(m => {
+    const tagCls = m.branch === 'bilstm' ? 'tag-bilstm' : m.branch === 'llm' ? 'tag-llm' : 'tag-trans';
+    return `
+      <tr>
+        <td class="mono" style="font-weight:700">${m.model}</td>
+        <td><span class="tag ${tagCls}">${m.branchLabel}</span></td>
+        <td>${fmtPct(m.best_dev_f1)}</td>
+        <td>${fmtPct(m.precision)}</td>
+        <td>${fmtPct(m.recall)}</td>
+        <td class="${m.f1 === maxF1 ? 'best-cell' : ''}">${fmtPct(m.f1)}</td>
+        <td>${fmtPct(m.macro_f1)}</td>
+        <td>${fmtPct(m.in_vocab_f1)}</td>
+        <td>${fmtPct(m.oov_f1)}</td>
+        <td class="${m.avg_latency_ms === minLat ? 'best-cell' : ''}">${fmtMs(m.avg_latency_ms)}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderBars() {
+  const valid = models.filter(m => m[barMetric] != null).sort((a, b) => b[barMetric] - a[barMetric]);
+  const colorOf = b => b === 'bilstm' ? 'var(--accent)' : b === 'llm' ? 'var(--purple)' : 'var(--green)';
+
+  document.getElementById('f1Bars').innerHTML = valid.map(m => {
+    const pct = (m[barMetric] * 100).toFixed(2);
+    return `
+      <div class="bar-row">
+        <span class="mono" style="overflow:hidden;text-overflow:ellipsis">${m.model}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${colorOf(m.branch)}"></div></div>
+        <strong style="text-align:right">${pct}%</strong>
+      </div>
+    `;
+  }).join('');
+
+  const latValid = models.filter(m => m.avg_latency_ms != null).sort((a, b) => a.avg_latency_ms - b.avg_latency_ms);
+  const maxLat = Math.max(...latValid.map(m => m.avg_latency_ms), 1);
+  document.getElementById('latencyBars').innerHTML = latValid.map(m => {
+    const w = (m.avg_latency_ms / maxLat * 100).toFixed(1);
+    return `
+      <div class="bar-row">
+        <span class="mono" style="overflow:hidden;text-overflow:ellipsis">${m.model}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${colorOf(m.branch)}"></div></div>
+        <strong style="text-align:right">${m.avg_latency_ms.toFixed(2)} ms</strong>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderEntityTable() {
+  const metric = document.getElementById('entityMetricSelect').value;
+  const activeModels = models.filter(m => m.per_entity && Object.keys(m.per_entity).length > 0);
+  const tbl = document.getElementById('entityTable');
+  const head = `<thead><tr><th>Loại thực thể</th><th>Support</th>${activeModels.map(m => `<th class="mono">${m.model}</th>`).join('')}</tr></thead>`;
+  const body = ENTITIES.map(ent => {
+    const sup = activeModels[0]?.per_entity[ent]?.support || "—";
+    const vals = activeModels.map(m => m.per_entity[ent]?.[metric] ?? null);
+    const best = Math.max(...vals.filter(v => v != null));
+    const cells = vals.map(v => {
+      if (v == null) return '<td>—</td>';
+      const pct = (v * 100).toFixed(2);
+      const alpha = Math.max(0.08, Math.min(0.45, (v - 0.55) * 0.9));
+      const bg = v === best ? `rgba(16,185,129,${alpha + 0.12})` : `rgba(56,189,248,${alpha * 0.5})`;
+      return `<td><span class="heat-cell" style="background:${bg}">${pct}%</span></td>`;
+    }).join('');
+    return `<tr><td class="mono" style="font-weight:700">${ent}</td><td>${sup}</td>${cells}</tr>`;
+  }).join('');
+  tbl.innerHTML = head + `<tbody>${body}</tbody>`;
+}
+
+// TSV Side-by-Side Inspector
+const SAMPLE_SENTS = [
+  {
+    tokens: ["Bệnh_nhân", "91", "đang", "điều_trị", "tại", "Bệnh_viện", "Chợ_Rẫy", "ở", "TP.HCM", "từ", "ngày", "18/03/2020", "."],
+    gold:   ["O", "B-PATIENT_ID", "O", "O", "O", "B-LOCATION", "I-LOCATION", "O", "B-LOCATION", "O", "O", "B-DATE", "O"],
+    preds: {
+      "BiLSTM-CRF":  ["O", "B-PATIENT_ID", "O", "O", "O", "B-LOCATION", "I-LOCATION", "O", "B-LOCATION", "O", "O", "B-DATE", "O"],
+      "Transformer": ["O", "B-PATIENT_ID", "O", "O", "O", "B-LOCATION", "I-LOCATION", "O", "B-LOCATION", "O", "O", "B-DATE", "O"]
+    }
+  },
+  {
+    tokens: ["Anh", "là", "kỹ_sư", "công_nghệ_thông_tin", "làm_việc", "tại", "Tập_đoàn", "Vingroup", "bị", "sốt", "cao", "và", "khó", "thở", "."],
+    gold:   ["O", "O", "B-JOB", "I-JOB", "O", "O", "B-ORGANIZATION", "I-ORGANIZATION", "O", "B-SYMPTOM_AND_DISEASE", "I-SYMPTOM_AND_DISEASE", "O", "B-SYMPTOM_AND_DISEASE", "I-SYMPTOM_AND_DISEASE", "O"],
+    preds: {
+      "BiLSTM-CRF":  ["O", "O", "B-JOB", "O", "O", "O", "B-ORGANIZATION", "I-ORGANIZATION", "O", "B-SYMPTOM_AND_DISEASE", "I-SYMPTOM_AND_DISEASE", "O", "B-SYMPTOM_AND_DISEASE", "I-SYMPTOM_AND_DISEASE", "O"],
+      "Transformer": ["O", "O", "B-JOB", "I-JOB", "O", "O", "B-ORGANIZATION", "I-ORGANIZATION", "O", "B-SYMPTOM_AND_DISEASE", "I-SYMPTOM_AND_DISEASE", "O", "B-SYMPTOM_AND_DISEASE", "I-SYMPTOM_AND_DISEASE", "O"]
+    }
+  }
+];
+let loadedTSVs = {};
+
+function extractEntities(tokens, tags) {
+  const out = [];
+  let cur = null;
+  tags.forEach((t, i) => {
+    if (t.startsWith("B-")) {
+      if (cur) out.push(cur);
+      cur = { label: t.slice(2), text: [tokens[i]] };
+    } else if (t.startsWith("I-") && cur && cur.label === t.slice(2)) {
+      cur.text.push(tokens[i]);
+    } else {
+      if (cur) { out.push(cur); cur = null; }
+    }
+  });
+  if (cur) out.push(cur);
+  return out;
+}
+
+function loadTSV(name, input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const sents = [];
+    let cur = { tokens: [], gold: [], pred: [] };
+    for (const raw of reader.result.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) {
+        if (cur.tokens.length) { sents.push(cur); cur = { tokens: [], gold: [], pred: [] }; }
+        continue;
+      }
+      const cols = line.split("\t");
+      if (cols.length >= 3) {
+        cur.tokens.push(cols[0]);
+        cur.gold.push(cols[1]);
+        cur.pred.push(cols[2]);
+      }
+    }
+    if (cur.tokens.length) sents.push(cur);
+    loadedTSVs[name] = sents;
+    document.getElementById('tsvStatus').textContent = `Đã nạp: ${Object.entries(loadedTSVs).map(([k, v]) => `${k} (${v.length} câu)`).join(' | ')}`;
+    renderInspector();
+  };
+  reader.readAsText(file, "utf-8");
+}
+
+function stepSent(delta) {
+  const el = document.getElementById('sentIdxInput');
+  el.value = Math.max(0, Number(el.value) + delta);
+  renderInspector();
+}
+
+function jumpMismatch() {
+  const keys = Object.keys(loadedTSVs);
+  const start = Number(document.getElementById('sentIdxInput').value) + 1;
+  if (keys.length === 0) {
+    document.getElementById('sentIdxInput').value = 1;
+    renderInspector();
+    return;
+  }
+  const base = loadedTSVs[keys[0]];
+  for (let i = start; i < base.length; i++) {
+    const goldStr = base[i].gold.join(" ");
+    const diff = keys.some(k => loadedTSVs[k][i] && loadedTSVs[k][i].pred.join(" ") !== goldStr);
+    if (diff) { document.getElementById('sentIdxInput').value = i; renderInspector(); return; }
+  }
+}
+
+function renderInspector() {
+  const idx = Math.max(0, Number(document.getElementById('sentIdxInput').value) || 0);
+  const keys = Object.keys(loadedTSVs);
+  let tokens, gold, modelPreds;
+
+  if (keys.length > 0) {
+    const ref = loadedTSVs[keys[0]][idx];
+    if (!ref) {
+      document.getElementById('inspectorSentence').innerHTML = `<span class="note">Không có câu ở chỉ số ${idx}.</span>`;
+      document.getElementById('inspectorCards').innerHTML = "";
+      return;
+    }
+    tokens = ref.tokens;
+    gold = ref.gold;
+    modelPreds = {};
+    keys.forEach(k => { if (loadedTSVs[k][idx]) modelPreds[k] = loadedTSVs[k][idx].pred; });
+  } else {
+    const s = SAMPLE_SENTS[idx % SAMPLE_SENTS.length];
+    tokens = s.tokens; gold = s.gold; modelPreds = s.preds;
+  }
+
+  document.getElementById('inspectorSentence').innerHTML = `<strong>Câu #${idx}:</strong> ${tokens.join(" ")}`;
+  const allCols = { "Nhãn Chuẩn (Gold)": gold, ...modelPreds };
+  document.getElementById('inspectorCards').innerHTML = Object.entries(allCols).map(([title, tags]) => {
+    const ents = extractEntities(tokens, tags);
+    const exactMatch = tags.join(" ") === gold.join(" ");
+    const badge = title.includes("Gold") ? "" : `<span style="color:${exactMatch ? 'var(--green)' : 'var(--amber)'}">${exactMatch ? '✓ Khớp 100%' : '△ Có sai lệch'}</span>`;
+    const chips = ents.length ? ents.map(e => `<span class="ent-chip">${e.text.join(" ")} <span class="ent-lbl">${e.label}</span></span>`).join("") : `<span class="note">Không có thực thể</span>`;
+    return `<div class="model-box"><h4><span>${title}</span>${badge}</h4><div>${chips}</div></div>`;
+  }).join('');
+}
+
+document.getElementById('jsonUpload').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      const arr = Array.isArray(parsed) ? parsed : [parsed];
+      models = arr.map(item => {
+        const name = (item.model || "custom-model").toLowerCase();
+        const branch = name.includes("bilstm") ? "bilstm" : name.includes("llm") ? "llm" : "transformer";
+        const branchLabel = branch === "bilstm" ? "Nhánh 1: BiLSTM-CRF" : branch === "llm" ? "Nhánh 3: LLM" : "Nhánh 2: Transformer";
+        return { branch, branchLabel, ...item };
+      });
+      renderAll();
+    } catch (err) {
+      alert("File JSON không hợp lệ: " + err.message);
+    }
+  };
+  reader.readAsText(file, "utf-8");
+});
+
+function resetDefaultData() {
+  models = JSON.parse(JSON.stringify(DEFAULT_MODELS));
+  renderAll();
+}
+
+function renderAll() {
+  renderKPIs();
+  renderTable();
+  renderBars();
+  renderEntityTable();
+  renderInspector();
+}
+
+renderAll();
+</script>
+</body>
+</html>
