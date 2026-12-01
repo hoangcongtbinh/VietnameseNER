@@ -16,6 +16,7 @@ from torch.optim.lr_scheduler import LambdaLR
 import yaml
 from tqdm import tqdm
 
+from scripts.analyze_oov import compute_oov_metrics, parse_prediction_file
 from src.data_loader.conll_dataset import build_vocabs, read_conll
 from src.data_loader.token_alignment import (
     TransformerNERDataset,
@@ -334,12 +335,19 @@ def main(
             f.write("\n")
     print(f"Saved test predictions to: {pred_path}")
 
+    train_vocab = {tok.lower() for toks, _ in train for tok in toks}
+    oov_res = compute_oov_metrics(parse_prediction_file(pred_path), train_vocab, lower=True)
+    in_vocab_f1 = float(oov_res["in_vocab"]["f1"])
+    oov_f1 = float(oov_res["oov"]["f1"])
+
     metrics_payload = {
         "best_dev_f1": float(best_f1),
         "test_precision": float(test_metrics["precision"]),
         "test_recall": float(test_metrics["recall"]),
         "test_f1": float(test_metrics["f1"]),
         "test_macro_f1": float(test_metrics["macro_f1"]),
+        "in_vocab_f1": in_vocab_f1,
+        "oov_f1": oov_f1,
         "per_entity": test_metrics["per_entity"],
         "avg_latency_ms": float(avg_latency_ms),
         "history": history,
@@ -356,6 +364,8 @@ def main(
         wb_run.summary["recall"] = float(test_metrics["recall"])
         wb_run.summary["f1"] = float(test_metrics["f1"])
         wb_run.summary["macro_f1"] = float(test_metrics["macro_f1"])
+        wb_run.summary["in_vocab_f1"] = in_vocab_f1
+        wb_run.summary["oov_f1"] = oov_f1
         wb_run.summary["avg_latency_ms"] = float(avg_latency_ms)
         per_entity_rows = [
             [
