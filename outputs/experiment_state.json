@@ -1,0 +1,112 @@
+{
+  "experiments": {
+    "phobert_word_linear": {
+      "status": "DONE",
+      "config_hash": "2ce982048d88",
+      "out_dir": "checkpoints/phobert_word_linear",
+      "runner": "transformer",
+      "started_at": "2026-12-02T11:41:44.828026+00:00",
+      "finished_at": "2026-12-02T11:57:48.664463+00:00",
+      "test_f1": 0.9553117930769559
+    },
+    "phobert_word_crf": {
+      "status": "DONE",
+      "config_hash": "0a911ac97fd1",
+      "out_dir": "checkpoints/phobert_word_crf",
+      "runner": "transformer",
+      "started_at": "2026-12-02T11:57:48.666889+00:00",
+      "finished_at": "2026-12-02T12:14:14.749038+00:00",
+      "test_f1": 0.9580246913580247
+    },
+    "phobert_word_frozen": {
+      "status": "DONE",
+      "config_hash": "e2dbb61b480c",
+      "out_dir": "checkpoints/phobert_word_frozen",
+      "runner": "transformer",
+      "started_at": "2026-12-02T12:14:14.751449+00:00",
+      "finished_at": "2026-12-02T12:24:02.315838+00:00",
+      "test_f1": 0.8636731219408385
+    },
+    "xlmr_syllable_linear": {
+      "status": "DONE",
+      "config_hash": "51dfd863c11a",
+      "out_dir": "checkpoints/xlmr_syllable_linear",
+      "runner": "transformer",
+      "started_at": "2026-12-02T12:24:02.318330+00:00",
+      "finished_at": "2026-12-02T12:53:40.238815+00:00",
+      "test_f1": 0.9514331887386237
+    },
+    "xlmr_syllable_crf": {
+      "status": "DONE",
+      "config_hash": "b679032e0ab2",
+      "out_dir": "checkpoints/xlmr_syllable_crf",
+      "runner": "transformer",
+      "started_at": "2026-12-02T12:53:40.241302+00:00",
+      "finished_at": "2026-12-02T13:26:16.299595+00:00",
+      "test_f1": 0.9549073876942731
+    },
+    "xlmr_word_linear": {
+      "status": "DONE",
+      "config_hash": "4fa90797a590",
+      "out_dir": "checkpoints/xlmr_word_linear",
+      "runner": "transformer",
+      "started_at": "2026-12-02T13:26:16.303206+00:00",
+      "finished_at": "2026-12-02T13:57:12.417858+00:00",
+      "test_f1": 0.9483508054206087
+    },
+    "tune_phobert_word__lr2e-05_dropout0.1": {
+      "status": "DONE",
+      "config_hash": "1426d6ad12b7",
+      "out_dir": "checkpoints/tune_phobert_word__lr2e-05_dropout0.1",
+      "runner": "transformer",
+      "started_at": "2026-12-02T13:57:47.679020+00:00",
+      "finished_at": "2026-12-02T14:13:37.524534+00:00",
+      "test_f1": 0.9547605849997869
+    },
+    "tune_phobert_word__lr2e-05_dropout0.2": {
+      "status": "DONE",
+      "config_hash": "f3813cbfdcb1",
+      "out_dir": "checkpoints/tune_phobert_word__lr2e-05_dropout0.2",
+      "runner": "transformer",
+      "started_at": "2026-12-02T14:13:37.526985+00:00",
+      "finished_at": "2026-12-02T14:33:09.479151+00:00",
+      "test_f1": 0.9525710160927349
+    },
+    "tune_phobert_word__lr3e-05_dropout0.1": {
+      "status": "DONE",
+      "config_hash": "044e92fc72b9",
+      "out_dir": "checkpoints/tune_phobert_word__lr3e-05_dropout0.1",
+      "runner": "transformer",
+      "started_at": "2026-12-02T14:33:09.481280+00:00",
+      "finished_at": "2026-12-02T14:49:00.190343+00:00",
+      "test_f1": 0.9553117930769559
+    },
+    "tune_phobert_word__lr3e-05_dropout0.2": {
+      "status": "DONE",
+      "config_hash": "1dd6fcf3fc0d",
+      "out_dir": "checkpoints/tune_phobert_word__lr3e-05_dropout0.2",
+      "runner": "transformer",
+      "started_at": "2026-12-02T14:49:00.193285+00:00",
+      "finished_at": "2026-12-02T15:04:49.499247+00:00",
+      "test_f1": 0.9546753080629344
+    },
+    "tune_phobert_word__lr5e-05_dropout0.1": {
+      "status": "DONE",
+      "config_hash": "dcb959e3385e",
+      "out_dir": "checkpoints/tune_phobert_word__lr5e-05_dropout0.1",
+      "runner": "transformer",
+      "started_at": "2026-12-02T15:04:49.501735+00:00",
+      "finished_at": "2026-12-02T15:24:19.580895+00:00",
+      "test_f1": 0.9551478083588175
+    },
+    "tune_phobert_word__lr5e-05_dropout0.2": {
+      "status": "DONE",
+      "config_hash": "c5ece232943d",
+      "out_dir": "checkpoints/tune_phobert_word__lr5e-05_dropout0.2",
+      "runner": "transformer",
+      "started_at": "2026-12-02T15:24:19.584188+00:00",
+      "finished_at": "2026-12-02T15:43:50.742008+00:00",
+      "test_f1": 0.9567254450975382
+    }
+  }
+}

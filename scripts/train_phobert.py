@@ -157,10 +157,15 @@ def main(
     use_crf: Optional[bool] = None,
     freeze_backbone: Optional[bool] = None,
     use_wandb: Optional[bool] = None,
+    lr: Optional[float] = None,
+    head_lr: Optional[float] = None,
+    dropout: Optional[float] = None,
+    batch_size: Optional[int] = None,
     wandb_entity: Optional[str] = None,
     wandb_group: Optional[str] = None,
     wandb_run_name: Optional[str] = None,
     wandb_tags: Optional[List[str]] = None,
+    log_wandb_artifact: bool = False,
     resume: bool = False,
     tokenizer: Any | None = None,
     backbone: Any | None = None,
@@ -180,6 +185,14 @@ def main(
         cfg["model"]["freeze_backbone"] = bool(freeze_backbone)
     if use_wandb is not None:
         cfg["train"]["use_wandb"] = bool(use_wandb)
+    if lr is not None:
+        cfg["train"]["lr"] = float(lr)
+    if head_lr is not None:
+        cfg["train"]["head_lr"] = float(head_lr)
+    if dropout is not None:
+        cfg["model"]["dropout"] = float(dropout)
+    if batch_size is not None:
+        cfg["train"]["batch_size"] = int(batch_size)
     if wandb_entity is not None:
         cfg["train"]["wandb_entity"] = str(wandb_entity)
     if wandb_group is not None:
@@ -413,7 +426,6 @@ def main(
         else:
             bad_epochs += 1
 
-        # Save latest checkpoint every epoch for --resume
         torch.save(
             {
                 "model": model.state_dict(),
@@ -529,6 +541,12 @@ def main(
             sentence_records=sentence_records,
             confusion_matrix=confusion_matrix,
         )
+        if log_wandb_artifact and (out / "best.pt").exists():
+            import wandb
+
+            art = wandb.Artifact(name=f"{out.name}-best", type="model")
+            art.add_file(str(out / "best.pt"))
+            wb_run.log_artifact(art)
         wb_run.finish()
 
     return metrics_payload
@@ -540,6 +558,10 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--out_dir", type=str, default=None)
     parser.add_argument("--epochs", type=int, default=None)
+    parser.add_argument("--lr", type=float, default=None)
+    parser.add_argument("--head_lr", type=float, default=None)
+    parser.add_argument("--dropout", type=float, default=None)
+    parser.add_argument("--batch_size", type=int, default=None)
     parser.add_argument(
         "--use_crf",
         type=lambda x: str(x).lower() in ("true", "1", "yes"),
@@ -555,6 +577,7 @@ if __name__ == "__main__":
     parser.add_argument("--wandb_group", type=str, default=None)
     parser.add_argument("--wandb_run_name", type=str, default=None)
     parser.add_argument("--wandb_tags", nargs="*", default=None)
+    parser.add_argument("--log_wandb_artifact", action="store_true")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     main(
@@ -565,9 +588,14 @@ if __name__ == "__main__":
         use_crf=args.use_crf,
         freeze_backbone=args.freeze_backbone,
         use_wandb=args.use_wandb,
+        lr=args.lr,
+        head_lr=args.head_lr,
+        dropout=args.dropout,
+        batch_size=args.batch_size,
         wandb_entity=args.wandb_entity,
         wandb_group=args.wandb_group,
         wandb_run_name=args.wandb_run_name,
         wandb_tags=args.wandb_tags,
+        log_wandb_artifact=args.log_wandb_artifact,
         resume=args.resume,
     )
