@@ -205,14 +205,29 @@ def test_transformer_predictor_and_end_to_end_pipeline(tmp_path):
 
     metrics_payload = train_transformer_main(
         str(cfg_path),
+        lr=0.005,
+        head_lr=0.015,
+        dropout=0.0,
+        batch_size=2,
         tokenizer=tok,
         backbone=backbone,
     )
     assert (out_dir / "best.pt").exists()
     assert (out_dir / "test_pred.tsv").exists()
     assert (out_dir / "metrics.json").exists()
+    assert (out_dir / "sentence_predictions.json").exists()
     assert "test_macro_f1" in metrics_payload
     assert "per_entity" in metrics_payload
+    assert "in_vocab_f1" in metrics_payload
+    assert "oov_f1" in metrics_payload
+    assert "error_counts" in metrics_payload
+    assert metrics_payload["cfg"]["train"]["lr"] == pytest.approx(0.005)
+    assert metrics_payload["cfg"]["train"]["head_lr"] == pytest.approx(0.015)
+    assert metrics_payload["cfg"]["model"]["dropout"] == pytest.approx(0.0)
+    assert metrics_payload["cfg"]["train"]["batch_size"] == 2
+    assert "val_loss" in metrics_payload["history"][0]
+    assert "dev_precision" in metrics_payload["history"][0]
+    assert "dev_recall" in metrics_payload["history"][0]
 
     predictor = TransformerNERPredictor(
         out_dir / "best.pt",
