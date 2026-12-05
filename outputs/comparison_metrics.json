@@ -1,5 +1,1813 @@
 [
   {
+    "model": "bilstm_crf",
+    "data_level": "word",
+    "eval_samples": 3000,
+    "precision": 0.9345704826624848,
+    "recall": 0.914103110353643,
+    "f1": 0.9242234954551329,
+    "macro_f1": 0.8943901228479103,
+    "best_dev_f1": 0.9330902707447166,
+    "avg_latency_ms": 3.364098499994725,
+    "train_time_sec": null,
+    "num_params": null,
+    "per_entity": {
+      "AGE": {
+        "precision": 0.9671848013816926,
+        "recall": 0.9621993127147767,
+        "f1": 0.9646856158484065,
+        "support": 582
+      },
+      "DATE": {
+        "precision": 0.9772455089820359,
+        "recall": 0.9866989117291415,
+        "f1": 0.9819494584837545,
+        "support": 1654
+      },
+      "GENDER": {
+        "precision": 0.9444444444444444,
+        "recall": 0.9567099567099567,
+        "f1": 0.9505376344086021,
+        "support": 462
+      },
+      "JOB": {
+        "precision": 0.784,
+        "recall": 0.5664739884393064,
+        "f1": 0.6577181208053692,
+        "support": 173
+      },
+      "LOCATION": {
+        "precision": 0.9275893675527039,
+        "recall": 0.911506417473542,
+        "f1": 0.9194775695627484,
+        "support": 4441
+      },
+      "NAME": {
+        "precision": 0.9128919860627178,
+        "recall": 0.8238993710691824,
+        "f1": 0.8661157024793389,
+        "support": 318
+      },
+      "ORGANIZATION": {
+        "precision": 0.8597883597883598,
+        "recall": 0.8430609597924773,
+        "f1": 0.8513425016371972,
+        "support": 771
+      },
+      "PATIENT_ID": {
+        "precision": 0.9751861042183623,
+        "recall": 0.9800498753117207,
+        "f1": 0.9776119402985075,
+        "support": 2005
+      },
+      "SYMPTOM_AND_DISEASE": {
+        "precision": 0.8642095053346266,
+        "recall": 0.784330985915493,
+        "f1": 0.8223350253807106,
+        "support": 1136
+      },
+      "TRANSPORTATION": {
+        "precision": 0.9781420765027322,
+        "recall": 0.927461139896373,
+        "f1": 0.952127659574468,
+        "support": 193
+      }
+    },
+    "error_counts": {
+      "total_gold": 11735,
+      "total_pred": 11478,
+      "exact_match": 10727,
+      "type_error": 129,
+      "boundary_error": 327,
+      "boundary_and_type_error": 43,
+      "false_negative_omission": 509,
+      "false_positive_hallucination": 252,
+      "total_fp_strict": 751,
+      "total_fn_strict": 1008,
+      "total_error_events": 1260
+    },
+    "error_examples": {
+      "false_negative": [
+        {
+          "sent_idx": 0,
+          "tag": "LOCATION",
+          "text": "Tạp_hoá Phượng",
+          "sentence": "Từ 24 - 7 đến 31 - 7 , bệnh_nhân được mẹ là bà H.T.P ( 47 tuổi ) đón về nhà ở phường Phước_Hoà ( bằng xe_máy ) , không đi đâu chỉ ra Tạp_hoá Phượng , chợ Vườn_Lài , phường An_Sơn cùng mẹ bán tạp_hoá ở đây ."
+        },
+        {
+          "sent_idx": 0,
+          "tag": "JOB",
+          "text": "bán tạp_hoá",
+          "sentence": "Từ 24 - 7 đến 31 - 7 , bệnh_nhân được mẹ là bà H.T.P ( 47 tuổi ) đón về nhà ở phường Phước_Hoà ( bằng xe_máy ) , không đi đâu chỉ ra Tạp_hoá Phượng , chợ Vườn_Lài , phường An_Sơn cùng mẹ bán tạp_hoá ở đây ."
+        },
+        {
+          "sent_idx": 1,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "text": "xơ phổi rất nhiều",
+          "sentence": "Bác_sĩ Trần_Thanh_Linh , từ Bệnh_viện Chợ_Rẫy chi_viện phụ_trách đơn_nguyên hồi_sức tích_cực , cho biết \" bệnh_nhân 416 \" vẫn đang duy_trì ECMO , thở máy , hiện xơ phổi rất nhiều ."
+        },
+        {
+          "sent_idx": 2,
+          "tag": "GENDER",
+          "text": "nữ_giới",
+          "sentence": "Theo đó , Sở Y_tế Bình_Thuận cho biết sau khi xác_định bệnh_nhân số 34 ( nữ_giới 51 tuổi , từ Mỹ về Việt_Nam ngày 29 - 2 có quá_cảnh Qatar ) , Trung_tâm Kiểm_soát bệnh_tật Bình_Thuận đã điều_tra dịch_tễ , khoanh vùng , khử khuẩn , tiến_hành cách_ly người liên_quan đến ca bệnh số 34 ."
+        },
+        {
+          "sent_idx": 3,
+          "tag": "LOCATION",
+          "text": "Láng",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        }
+      ],
+      "boundary_error": [
+        {
+          "sent_idx": 3,
+          "tag": "LOCATION",
+          "subtype": "longer",
+          "gold_text": "Hoà_Lạc",
+          "pred_text": "Láng - Hoà_Lạc",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 5,
+          "tag": "LOCATION",
+          "subtype": "longer",
+          "gold_text": "Trung_tâm Giáo_dục quốc_phòng an_ninh",
+          "pred_text": "Trung_tâm Giáo_dục quốc_phòng an_ninh , ĐH Nha_Trang",
+          "sentence": "Ca bệnh 1.035 : nữ 34 tuổi , ở Nam_Sách , Hải_Dương , từ Đài_Loan nhập_cảnh sân_bay Cam_Ranh ngày 7 - 8 trên chuyến bay VJ2849 , được cách_ly tập_trung tại Trung_tâm Giáo_dục quốc_phòng an_ninh , ĐH Nha_Trang , Khánh_Hoà ."
+        },
+        {
+          "sent_idx": 10,
+          "tag": "LOCATION",
+          "subtype": "shorter",
+          "gold_text": "Đức Thượng",
+          "pred_text": "Đức",
+          "sentence": "Theo đó , ca bệnh 785 ( bệnh_nhân 785 ) là nam , 42 tuổi , có địa chỉ tại Đức Thượng , Hoài Đức , Hà Nội ."
+        },
+        {
+          "sent_idx": 13,
+          "tag": "LOCATION",
+          "subtype": "shorter",
+          "gold_text": "công_viên SunWorld Đà_Nẵng",
+          "pred_text": "Đà_Nẵng",
+          "sentence": "Trong thời_gian ở đây , em đi chơi công_viên SunWorld Đà_Nẵng , siêu_thị Lotte_Mart và ăn_ở một_số quán ."
+        },
+        {
+          "sent_idx": 16,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "subtype": "shorter",
+          "gold_text": "tràn khí màng phổi đã dẫn_lưu",
+          "pred_text": "tràn khí màng phổi",
+          "sentence": "Trước đó , khi điều_trị tại hai bệnh_viện ở Đà_Nẵng , bệnh_nhân viêm phổi nặng trên 10 năm , tràn khí màng phổi đã dẫn_lưu ."
+        }
+      ],
+      "boundary_and_type_error": [
+        {
+          "sent_idx": 36,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Hội Thanh_niên , sinh_viên Việt_Nam tại Czech",
+          "pred_text": "Czech",
+          "sentence": "Thân_nhân bệnh_nhân 94 đang có kết_quả âm_tính Chị Nguyễn_Thị_Diệu_Linh cho biết chiều 21 - 3 , ngay khi Việt_Nam công_bố ca bệnh 94 dương_tính với COVID - 19 là nữ , 64 tuổi , quốc_tịch Việt_Nam sang CH Czech thăm con gái từ ngày 29 - 2 đến ngày 17 - 3 , Hội Thanh_niên , sinh_viên Việt_Nam tại Czech đã tìm ra thân_nhân của bệnh_nhân 94 ."
+        },
+        {
+          "sent_idx": 67,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Trạm thu phí Tam_Kỳ",
+          "pred_text": "phí Tam_Kỳ",
+          "sentence": "Chiều 22/7 , cô_giáo chở con gái đi học cờ_vua tại Trường tiểu_học Ngô_Gia_Tự ( quận Sơn_Trà ) và tiếp_xúc với bạn là nam \" bệnh_nhân 736 \" , 39 tuổi , giám_đốc Trạm thu phí Tam_Kỳ ."
+        },
+        {
+          "sent_idx": 68,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Công_an huyện Bá_Thước",
+          "pred_text": "huyện Bá_Thước",
+          "sentence": "Phòng Cảnh_sát giao_thông Công_an tỉnh Thanh_Hoá đã phối_hợp Công_an huyện Bá_Thước rà_soát , đưa 15 người có_mặt trên xe_khách đến Bệnh_viện Đa_khoa Bá_Thước để cách_ly , theo_dõi ."
+        },
+        {
+          "sent_idx": 73,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Khoa_Y học Nhiệt_đới",
+          "pred_text": "Khoa_Y học Nhiệt_đới của Bệnh_viện Đà_Nẵng",
+          "sentence": "Ngày 27/7 , bệnh_nhân xét_nghiệm dương_tính với nCoV , được chuyển sang Khoa_Y học Nhiệt_đới của Bệnh_viện Đà_Nẵng lúc 23h30 cùng ngày ."
+        },
+        {
+          "sent_idx": 78,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "AGE",
+          "gold_text": "Eschool - Eclass",
+          "pred_text": "-",
+          "sentence": "Ca bệnh 157 ( bệnh_nhân 157 ) : Bệnh_nhân nữ , quốc_tịch Anh , 31 tuổi , giáo_viên Eschool - Eclass , hiện ngụ tại đường Tôn_Đản , phường 13 , quận 4 , TP.HCM."
+        }
+      ],
+      "false_positive": [
+        {
+          "sent_idx": 36,
+          "tag": "LOCATION",
+          "text": "Nguyễn_Thị_Diệu_Linh",
+          "sentence": "Thân_nhân bệnh_nhân 94 đang có kết_quả âm_tính Chị Nguyễn_Thị_Diệu_Linh cho biết chiều 21 - 3 , ngay khi Việt_Nam công_bố ca bệnh 94 dương_tính với COVID - 19 là nữ , 64 tuổi , quốc_tịch Việt_Nam sang CH Czech thăm con gái từ ngày 29 - 2 đến ngày 17 - 3 , Hội Thanh_niên , sinh_viên Việt_Nam tại Czech đã tìm ra thân_nhân của bệnh_nhân 94 ."
+        },
+        {
+          "sent_idx": 36,
+          "tag": "LOCATION",
+          "text": "Việt_Nam",
+          "sentence": "Thân_nhân bệnh_nhân 94 đang có kết_quả âm_tính Chị Nguyễn_Thị_Diệu_Linh cho biết chiều 21 - 3 , ngay khi Việt_Nam công_bố ca bệnh 94 dương_tính với COVID - 19 là nữ , 64 tuổi , quốc_tịch Việt_Nam sang CH Czech thăm con gái từ ngày 29 - 2 đến ngày 17 - 3 , Hội Thanh_niên , sinh_viên Việt_Nam tại Czech đã tìm ra thân_nhân của bệnh_nhân 94 ."
+        },
+        {
+          "sent_idx": 40,
+          "tag": "GENDER",
+          "text": "gái",
+          "sentence": "Trong đó \" bệnh_nhân 892 \" là chồng , \" bệnh_nhân 893 \" là vợ , \" bệnh_nhân 894 , 895 \" là hai con gái , \" bệnh_nhân 896 \" là mẹ chồng ."
+        },
+        {
+          "sent_idx": 47,
+          "tag": "GENDER",
+          "text": "nam",
+          "sentence": "Ngày 9/3 , Ban chỉ_đạo phòng , chống dịch_bệnh thành_phố Đà_Nẵng cho_hay , sau khi đến Hà_Nội trên chuyến bay VN54 hôm 2/3 , hai nam du_khách người Anh ( 60 và 66 tuổi ) đã đáp chuyến bay VN163 đến Đà_Nẵng lúc 10h20 cùng ngày ( ghế 2C và 2 A ) ."
+        },
+        {
+          "sent_idx": 47,
+          "tag": "AGE",
+          "text": "66",
+          "sentence": "Ngày 9/3 , Ban chỉ_đạo phòng , chống dịch_bệnh thành_phố Đà_Nẵng cho_hay , sau khi đến Hà_Nội trên chuyến bay VN54 hôm 2/3 , hai nam du_khách người Anh ( 60 và 66 tuổi ) đã đáp chuyến bay VN163 đến Đà_Nẵng lúc 10h20 cùng ngày ( ghế 2C và 2 A ) ."
+        }
+      ],
+      "type_error": [
+        {
+          "sent_idx": 66,
+          "text": "Bệnh_viện Bạch_Mai",
+          "gold_tag": "LOCATION",
+          "pred_tag": "ORGANIZATION",
+          "sentence": "Tỉnh Hà_Tĩnh đang gặp khó_khăn là các khu cách_ly tập_trung đã đầy , trong khi Bộ Y_tế yêu_cầu người tiếp_xúc trực_tiếp với nhân_viên nhà_ăn Bệnh_viện Bạch_Mai ( nơi đã ghi_nhận 7 bệnh_nhân ) và tiếp_xúc với bệnh_nhân dương_tính đều phải cách_ly tập_trung ."
+        },
+        {
+          "sent_idx": 72,
+          "text": "Bệnh_viện Nhiệt_đới trung_ương 2",
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Ngày 28 - 8 , Trung_tâm CDC xét_nghiệm ( lần 3 ) dương_tính với SARS - CoV - 2 , bệnh_nhân được chuyển tới Bệnh_viện Nhiệt_đới trung_ương 2 ."
+        },
+        {
+          "sent_idx": 89,
+          "text": "tỉnh lơ_mơ",
+          "gold_tag": "SYMPTOM_AND_DISEASE",
+          "pred_tag": "LOCATION",
+          "sentence": "Ngày 31/7 , bệnh_nhân được chuyển sang Bệnh_viện Trung_ương Huế , tình_trạng tỉnh lơ_mơ và suy_kiệt ."
+        },
+        {
+          "sent_idx": 99,
+          "text": "591",
+          "gold_tag": "LOCATION",
+          "pred_tag": "PATIENT_ID",
+          "sentence": "Ngoài \" bệnh_nhân 592 \" , tại huyện Duy_Xuyên còn ghi_nhận ca nhiễm mới là \" bệnh_nhân 591 \" , nữ , 63 tuổi , xã Duy_Phước ."
+        },
+        {
+          "sent_idx": 139,
+          "text": "43B 011.65",
+          "gold_tag": "TRANSPORTATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Cụ_thể , chuyến xe bus mang biển số 43B 011.65 từ Đà_Nẵng về Quế_Sơn , xuất bến lúc 16h ngày 25 - 7 ."
+        }
+      ]
+    },
+    "in_vocab_f1": 0.9399087467236191,
+    "oov_f1": 0.8004595940252776
+  },
+  {
+    "model": "test_run",
+    "data_level": "word",
+    "eval_samples": 3000,
+    "precision": 0.7447543816341644,
+    "recall": 0.7712824882829143,
+    "f1": 0.7577863362357669,
+    "macro_f1": 0.5119139474480336,
+    "best_dev_f1": 0.7605192771870312,
+    "avg_latency_ms": 1.510741733344427,
+    "train_time_sec": null,
+    "num_params": null,
+    "per_entity": {
+      "AGE": {
+        "precision": 0.883008356545961,
+        "recall": 0.5446735395189003,
+        "f1": 0.6737513283740701,
+        "support": 582
+      },
+      "DATE": {
+        "precision": 0.9566326530612245,
+        "recall": 0.9068923821039904,
+        "f1": 0.9310986964618249,
+        "support": 1654
+      },
+      "GENDER": {
+        "precision": 0.6549192364170338,
+        "recall": 0.9653679653679653,
+        "f1": 0.7804024496937881,
+        "support": 462
+      },
+      "JOB": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 173
+      },
+      "LOCATION": {
+        "precision": 0.7545765439549387,
+        "recall": 0.8446295879306462,
+        "f1": 0.7970675733106674,
+        "support": 4441
+      },
+      "NAME": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 318
+      },
+      "ORGANIZATION": {
+        "precision": 0.6048565121412803,
+        "recall": 0.3553826199740597,
+        "f1": 0.44771241830065356,
+        "support": 771
+      },
+      "PATIENT_ID": {
+        "precision": 0.6611598111935266,
+        "recall": 0.9780548628428928,
+        "f1": 0.7889760611546972,
+        "support": 2005
+      },
+      "SYMPTOM_AND_DISEASE": {
+        "precision": 0.6943722943722944,
+        "recall": 0.7059859154929577,
+        "f1": 0.7001309471846356,
+        "support": 1136
+      },
+      "TRANSPORTATION": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 193
+      }
+    },
+    "error_counts": {
+      "total_gold": 11735,
+      "total_pred": 12153,
+      "exact_match": 9051,
+      "type_error": 984,
+      "boundary_error": 611,
+      "boundary_and_type_error": 210,
+      "false_negative_omission": 879,
+      "false_positive_hallucination": 1297,
+      "total_fp_strict": 3102,
+      "total_fn_strict": 2684,
+      "total_error_events": 3981
+    },
+    "error_examples": {
+      "type_error": [
+        {
+          "sent_idx": 0,
+          "text": "47",
+          "gold_tag": "AGE",
+          "pred_tag": "PATIENT_ID",
+          "sentence": "Từ 24 - 7 đến 31 - 7 , bệnh_nhân được mẹ là bà H.T.P ( 47 tuổi ) đón về nhà ở phường Phước_Hoà ( bằng xe_máy ) , không đi đâu chỉ ra Tạp_hoá Phượng , chợ Vườn_Lài , phường An_Sơn cùng mẹ bán tạp_hoá ở đây ."
+        },
+        {
+          "sent_idx": 1,
+          "text": "Bệnh_viện Chợ_Rẫy",
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Bác_sĩ Trần_Thanh_Linh , từ Bệnh_viện Chợ_Rẫy chi_viện phụ_trách đơn_nguyên hồi_sức tích_cực , cho biết \" bệnh_nhân 416 \" vẫn đang duy_trì ECMO , thở máy , hiện xơ phổi rất nhiều ."
+        },
+        {
+          "sent_idx": 2,
+          "text": "51",
+          "gold_tag": "AGE",
+          "pred_tag": "PATIENT_ID",
+          "sentence": "Theo đó , Sở Y_tế Bình_Thuận cho biết sau khi xác_định bệnh_nhân số 34 ( nữ_giới 51 tuổi , từ Mỹ về Việt_Nam ngày 29 - 2 có quá_cảnh Qatar ) , Trung_tâm Kiểm_soát bệnh_tật Bình_Thuận đã điều_tra dịch_tễ , khoanh vùng , khử khuẩn , tiến_hành cách_ly người liên_quan đến ca bệnh số 34 ."
+        },
+        {
+          "sent_idx": 3,
+          "text": "SU290",
+          "gold_tag": "TRANSPORTATION",
+          "pred_tag": "PATIENT_ID",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 5,
+          "text": "VJ2849",
+          "gold_tag": "TRANSPORTATION",
+          "pred_tag": "PATIENT_ID",
+          "sentence": "Ca bệnh 1.035 : nữ 34 tuổi , ở Nam_Sách , Hải_Dương , từ Đài_Loan nhập_cảnh sân_bay Cam_Ranh ngày 7 - 8 trên chuyến bay VJ2849 , được cách_ly tập_trung tại Trung_tâm Giáo_dục quốc_phòng an_ninh , ĐH Nha_Trang , Khánh_Hoà ."
+        }
+      ],
+      "false_negative": [
+        {
+          "sent_idx": 0,
+          "tag": "NAME",
+          "text": "H.T.P",
+          "sentence": "Từ 24 - 7 đến 31 - 7 , bệnh_nhân được mẹ là bà H.T.P ( 47 tuổi ) đón về nhà ở phường Phước_Hoà ( bằng xe_máy ) , không đi đâu chỉ ra Tạp_hoá Phượng , chợ Vườn_Lài , phường An_Sơn cùng mẹ bán tạp_hoá ở đây ."
+        },
+        {
+          "sent_idx": 0,
+          "tag": "JOB",
+          "text": "bán tạp_hoá",
+          "sentence": "Từ 24 - 7 đến 31 - 7 , bệnh_nhân được mẹ là bà H.T.P ( 47 tuổi ) đón về nhà ở phường Phước_Hoà ( bằng xe_máy ) , không đi đâu chỉ ra Tạp_hoá Phượng , chợ Vườn_Lài , phường An_Sơn cùng mẹ bán tạp_hoá ở đây ."
+        },
+        {
+          "sent_idx": 1,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "text": "xơ phổi rất nhiều",
+          "sentence": "Bác_sĩ Trần_Thanh_Linh , từ Bệnh_viện Chợ_Rẫy chi_viện phụ_trách đơn_nguyên hồi_sức tích_cực , cho biết \" bệnh_nhân 416 \" vẫn đang duy_trì ECMO , thở máy , hiện xơ phổi rất nhiều ."
+        },
+        {
+          "sent_idx": 2,
+          "tag": "GENDER",
+          "text": "nữ_giới",
+          "sentence": "Theo đó , Sở Y_tế Bình_Thuận cho biết sau khi xác_định bệnh_nhân số 34 ( nữ_giới 51 tuổi , từ Mỹ về Việt_Nam ngày 29 - 2 có quá_cảnh Qatar ) , Trung_tâm Kiểm_soát bệnh_tật Bình_Thuận đã điều_tra dịch_tễ , khoanh vùng , khử khuẩn , tiến_hành cách_ly người liên_quan đến ca bệnh số 34 ."
+        },
+        {
+          "sent_idx": 3,
+          "tag": "LOCATION",
+          "text": "Phú_Xá",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        }
+      ],
+      "false_positive": [
+        {
+          "sent_idx": 3,
+          "tag": "LOCATION",
+          "text": "Việt_Nam",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 3,
+          "tag": "PATIENT_ID",
+          "text": "46",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 6,
+          "tag": "PATIENT_ID",
+          "text": "64",
+          "sentence": "Khi vào khoa , các bác_sĩ nhận_định tình_trạng viêm phổi trên bệnh_nhân 64 tuổi tuổi , sức_khoẻ suy_kiệt ."
+        },
+        {
+          "sent_idx": 7,
+          "tag": "LOCATION",
+          "text": "Việt_Nam",
+          "sentence": "Các bệnh_nhân được công_bố khỏi bệnh bao_gồm : bệnh_nhân 21 ( nam , 61 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 72 ( nữ , 25 tuổi , quốc_tịch Pháp ) ; bệnh_nhân 84 ( nam , 21 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 111 ( nữ 25 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 116 ( nam , 29 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 136 ( nữ , 23 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 137 ( nam , 36 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 192 ( nữ , 23 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 197 ( nam , 41 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 200 ( nữ , 61 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 222 ( nữ , 28 tuổi , quốc_tịch Việt_Nam ) ."
+        },
+        {
+          "sent_idx": 7,
+          "tag": "LOCATION",
+          "text": "Pháp",
+          "sentence": "Các bệnh_nhân được công_bố khỏi bệnh bao_gồm : bệnh_nhân 21 ( nam , 61 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 72 ( nữ , 25 tuổi , quốc_tịch Pháp ) ; bệnh_nhân 84 ( nam , 21 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 111 ( nữ 25 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 116 ( nam , 29 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 136 ( nữ , 23 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 137 ( nam , 36 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 192 ( nữ , 23 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 197 ( nam , 41 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 200 ( nữ , 61 tuổi , quốc_tịch Việt_Nam ) ; bệnh_nhân 222 ( nữ , 28 tuổi , quốc_tịch Việt_Nam ) ."
+        }
+      ],
+      "boundary_and_type_error": [
+        {
+          "sent_idx": 4,
+          "gold_tag": "TRANSPORTATION",
+          "pred_tag": "PATIENT_ID",
+          "gold_text": "VJ 826",
+          "pred_text": "VJ",
+          "sentence": "Ông cùng 4 người khác hôm 4/3 từ Malaysia về sân_bay Tân_Sơn_Nhất trên chuyến bay VJ 826 ."
+        },
+        {
+          "sent_idx": 9,
+          "gold_tag": "LOCATION",
+          "pred_tag": "PATIENT_ID",
+          "gold_text": "38 Hàng Da",
+          "pred_text": "38",
+          "sentence": "Theo đó bệnh_nhân tên N.M.C. , là nhân_viên ngân_hàng tại 38 Hàng Da , phường Hàng Bông , quận Hoàn_Kiếm ."
+        },
+        {
+          "sent_idx": 16,
+          "gold_tag": "SYMPTOM_AND_DISEASE",
+          "pred_tag": "LOCATION",
+          "gold_text": "tràn khí màng phổi đã dẫn_lưu",
+          "pred_text": "tràn",
+          "sentence": "Trước đó , khi điều_trị tại hai bệnh_viện ở Đà_Nẵng , bệnh_nhân viêm phổi nặng trên 10 năm , tràn khí màng phổi đã dẫn_lưu ."
+        },
+        {
+          "sent_idx": 36,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Hội Thanh_niên , sinh_viên Việt_Nam tại Czech",
+          "pred_text": "Czech",
+          "sentence": "Thân_nhân bệnh_nhân 94 đang có kết_quả âm_tính Chị Nguyễn_Thị_Diệu_Linh cho biết chiều 21 - 3 , ngay khi Việt_Nam công_bố ca bệnh 94 dương_tính với COVID - 19 là nữ , 64 tuổi , quốc_tịch Việt_Nam sang CH Czech thăm con gái từ ngày 29 - 2 đến ngày 17 - 3 , Hội Thanh_niên , sinh_viên Việt_Nam tại Czech đã tìm ra thân_nhân của bệnh_nhân 94 ."
+        },
+        {
+          "sent_idx": 39,
+          "gold_tag": "SYMPTOM_AND_DISEASE",
+          "pred_tag": "PATIENT_ID",
+          "gold_text": "u ác niệu_quản",
+          "pred_text": "u",
+          "sentence": "Ông có tiền_sử bị phổi tắc_nghẽn mạn_tính ( COPD ) và u ác niệu_quản đã phẫu_thuật cách đây hai năm ."
+        }
+      ],
+      "boundary_error": [
+        {
+          "sent_idx": 6,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "subtype": "shorter",
+          "gold_text": "sức_khoẻ suy_kiệt",
+          "pred_text": "suy_kiệt",
+          "sentence": "Khi vào khoa , các bác_sĩ nhận_định tình_trạng viêm phổi trên bệnh_nhân 64 tuổi tuổi , sức_khoẻ suy_kiệt ."
+        },
+        {
+          "sent_idx": 8,
+          "tag": "ORGANIZATION",
+          "subtype": "shorter",
+          "gold_text": "Trung_tâm Kiểm_soát bệnh_tật ( CDC ) Nghệ_An",
+          "pred_text": "Trung_tâm Kiểm_soát bệnh_tật",
+          "sentence": "Liên_quan các trường_hợp tiếp_xúc người nhiễm COVI - 19 , sáng 6 - 8 , ông Nguyễn_Văn_Định - giám_đốc Trung_tâm Kiểm_soát bệnh_tật ( CDC ) Nghệ_An - cho biết kết_quả xét_nghiệm với ông T.V.D. ( ngụ xã Viên Thành , huyện Yên_Thành ) và 3 người tiếp_xúc với ông D. đều cho kết_quả âm_tính ."
+        },
+        {
+          "sent_idx": 12,
+          "tag": "LOCATION",
+          "subtype": "shorter",
+          "gold_text": "Bệnh_viện Lao và Bệnh phổi Thành_phố Cần_Thơ",
+          "pred_text": "Bệnh phổi Thành_phố Cần_Thơ",
+          "sentence": "Hiện hai bệnh_nhân điều_trị tại Bệnh_viện Lao và Bệnh phổi Thành_phố Cần_Thơ ."
+        },
+        {
+          "sent_idx": 14,
+          "tag": "ORGANIZATION",
+          "subtype": "shorter",
+          "gold_text": "Ban chỉ_đạo phòng_chống dịch_bệnh Covid - 19 Quảng_Trị",
+          "pred_text": "Ban chỉ_đạo phòng_chống dịch_bệnh Covid",
+          "sentence": "Tối 13/8 , Ban chỉ_đạo phòng_chống dịch_bệnh Covid - 19 Quảng_Trị công_bố thông_tin trên cùng hành_trình của \" bệnh_nhân 904 \" ."
+        },
+        {
+          "sent_idx": 21,
+          "tag": "ORGANIZATION",
+          "subtype": "longer",
+          "gold_text": "Bộ Kế_hoạch - đầu_tư",
+          "pred_text": "Bộ Kế_hoạch - đầu_tư Nguyễn_Chí_Dũng",
+          "sentence": "Bộ_trưởng Bộ Kế_hoạch - đầu_tư Nguyễn_Chí_Dũng là một trong những người đi cùng chuyến bay số_hiệu VN0054 của VietNam_Airlines , hạ_cánh xuống sân_bay Nội_Bài lúc 4h30 sáng 2 - 3 , ngồi cùng khoang hạng thương_gia với nữ bệnh_nhân N.H.N .."
+        }
+      ]
+    },
+    "in_vocab_f1": 0.7770659238625812,
+    "oov_f1": 0.5809199318568995
+  },
+  {
+    "model": "llm_predictions_gemini35_flash_200_fewshot",
+    "data_level": "word",
+    "eval_samples": 20,
+    "precision": 0.9635036496350365,
+    "recall": 0.9635036496350365,
+    "f1": 0.9635036496350365,
+    "macro_f1": 0.9189170506912443,
+    "best_dev_f1": null,
+    "avg_latency_ms": null,
+    "train_time_sec": null,
+    "num_params": null,
+    "per_entity": {
+      "AGE": {
+        "precision": 0.9444444444444444,
+        "recall": 1.0,
+        "f1": 0.9714285714285714,
+        "support": 17
+      },
+      "DATE": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 10
+      },
+      "GENDER": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 16
+      },
+      "JOB": {
+        "precision": 0.5,
+        "recall": 0.5,
+        "f1": 0.5,
+        "support": 2
+      },
+      "LOCATION": {
+        "precision": 0.9782608695652174,
+        "recall": 0.9574468085106383,
+        "f1": 0.967741935483871,
+        "support": 47
+      },
+      "NAME": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 5
+      },
+      "ORGANIZATION": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 7
+      },
+      "PATIENT_ID": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 22
+      },
+      "SYMPTOM_AND_DISEASE": {
+        "precision": 0.75,
+        "recall": 0.75,
+        "f1": 0.75,
+        "support": 8
+      },
+      "TRANSPORTATION": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 3
+      }
+    },
+    "error_counts": {
+      "total_gold": 137,
+      "total_pred": 137,
+      "exact_match": 132,
+      "type_error": 0,
+      "boundary_error": 3,
+      "boundary_and_type_error": 0,
+      "false_negative_omission": 2,
+      "false_positive_hallucination": 2,
+      "total_fp_strict": 5,
+      "total_fn_strict": 5,
+      "total_error_events": 7
+    },
+    "error_examples": {
+      "false_negative": [
+        {
+          "sent_idx": 0,
+          "tag": "JOB",
+          "text": "bán tạp_hoá",
+          "sentence": "Từ 24 - 7 đến 31 - 7 , bệnh_nhân được mẹ là bà H.T.P ( 47 tuổi ) đón về nhà ở phường Phước_Hoà ( bằng xe_máy ) , không đi đâu chỉ ra Tạp_hoá Phượng , chợ Vườn_Lài , phường An_Sơn cùng mẹ bán tạp_hoá ở đây ."
+        },
+        {
+          "sent_idx": 3,
+          "tag": "LOCATION",
+          "text": "Láng",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        }
+      ],
+      "boundary_error": [
+        {
+          "sent_idx": 3,
+          "tag": "LOCATION",
+          "subtype": "longer",
+          "gold_text": "Hoà_Lạc",
+          "pred_text": "Láng - Hoà_Lạc",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 6,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "subtype": "shorter",
+          "gold_text": "sức_khoẻ suy_kiệt",
+          "pred_text": "suy_kiệt",
+          "sentence": "Khi vào khoa , các bác_sĩ nhận_định tình_trạng viêm phổi trên bệnh_nhân 64 tuổi tuổi , sức_khoẻ suy_kiệt ."
+        },
+        {
+          "sent_idx": 16,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "subtype": "shorter",
+          "gold_text": "tràn khí màng phổi đã dẫn_lưu",
+          "pred_text": "tràn khí màng phổi",
+          "sentence": "Trước đó , khi điều_trị tại hai bệnh_viện ở Đà_Nẵng , bệnh_nhân viêm phổi nặng trên 10 năm , tràn khí màng phổi đã dẫn_lưu ."
+        }
+      ],
+      "false_positive": [
+        {
+          "sent_idx": 6,
+          "tag": "AGE",
+          "text": "64",
+          "sentence": "Khi vào khoa , các bác_sĩ nhận_định tình_trạng viêm phổi trên bệnh_nhân 64 tuổi tuổi , sức_khoẻ suy_kiệt ."
+        },
+        {
+          "sent_idx": 17,
+          "tag": "JOB",
+          "text": "nữ_sinh",
+          "sentence": "Sáng 24 - 2 , Trung_tâm kiểm_soát bệnh_tật tỉnh Thừa_Thiên_Huế đã tổ_chức họp_báo để công_bố thông_tin về nguyên_nhân tử_vong của nữ_sinh lớp 12 ở xã Vinh_Hiền , huyện Phú_Lộc sau khi bệnh_nhân này có triệu_chứng ho , sốt , ói ."
+        }
+      ]
+    },
+    "in_vocab_f1": 0.9696969696969697,
+    "oov_f1": 0.9302325581395349
+  },
+  {
+    "model": "llm_predictions_gemini35_flash_lite_200",
+    "data_level": "word",
+    "eval_samples": 200,
+    "precision": 0.8516320474777448,
+    "recall": 0.8812691914022518,
+    "f1": 0.8661971830985915,
+    "macro_f1": 0.8425217646545875,
+    "best_dev_f1": null,
+    "avg_latency_ms": 1357.046976502461,
+    "train_time_sec": null,
+    "num_params": null,
+    "per_entity": {
+      "AGE": {
+        "precision": 0.7538461538461538,
+        "recall": 1.0,
+        "f1": 0.8596491228070176,
+        "support": 49
+      },
+      "DATE": {
+        "precision": 0.8670886075949367,
+        "recall": 0.9194630872483222,
+        "f1": 0.8925081433224756,
+        "support": 149
+      },
+      "GENDER": {
+        "precision": 0.8269230769230769,
+        "recall": 0.9347826086956522,
+        "f1": 0.8775510204081632,
+        "support": 46
+      },
+      "JOB": {
+        "precision": 0.5,
+        "recall": 0.6666666666666666,
+        "f1": 0.5714285714285715,
+        "support": 15
+      },
+      "LOCATION": {
+        "precision": 0.8653846153846154,
+        "recall": 0.8873239436619719,
+        "f1": 0.8762169680111266,
+        "support": 355
+      },
+      "NAME": {
+        "precision": 0.9696969696969697,
+        "recall": 0.8205128205128205,
+        "f1": 0.8888888888888888,
+        "support": 39
+      },
+      "ORGANIZATION": {
+        "precision": 0.7230769230769231,
+        "recall": 0.6811594202898551,
+        "f1": 0.7014925373134329,
+        "support": 69
+      },
+      "PATIENT_ID": {
+        "precision": 0.9612403100775194,
+        "recall": 0.9763779527559056,
+        "f1": 0.9687500000000001,
+        "support": 127
+      },
+      "SYMPTOM_AND_DISEASE": {
+        "precision": 0.8,
+        "recall": 0.7777777777777778,
+        "f1": 0.7887323943661971,
+        "support": 108
+      },
+      "TRANSPORTATION": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 20
+      }
+    },
+    "error_counts": {
+      "total_gold": 977,
+      "total_pred": 1011,
+      "exact_match": 861,
+      "type_error": 6,
+      "boundary_error": 62,
+      "boundary_and_type_error": 5,
+      "false_negative_omission": 43,
+      "false_positive_hallucination": 77,
+      "total_fp_strict": 150,
+      "total_fn_strict": 116,
+      "total_error_events": 193
+    },
+    "error_examples": {
+      "false_negative": [
+        {
+          "sent_idx": 0,
+          "tag": "JOB",
+          "text": "bán tạp_hoá",
+          "sentence": "Từ 24 - 7 đến 31 - 7 , bệnh_nhân được mẹ là bà H.T.P ( 47 tuổi ) đón về nhà ở phường Phước_Hoà ( bằng xe_máy ) , không đi đâu chỉ ra Tạp_hoá Phượng , chợ Vườn_Lài , phường An_Sơn cùng mẹ bán tạp_hoá ở đây ."
+        },
+        {
+          "sent_idx": 2,
+          "tag": "GENDER",
+          "text": "nữ_giới",
+          "sentence": "Theo đó , Sở Y_tế Bình_Thuận cho biết sau khi xác_định bệnh_nhân số 34 ( nữ_giới 51 tuổi , từ Mỹ về Việt_Nam ngày 29 - 2 có quá_cảnh Qatar ) , Trung_tâm Kiểm_soát bệnh_tật Bình_Thuận đã điều_tra dịch_tễ , khoanh vùng , khử khuẩn , tiến_hành cách_ly người liên_quan đến ca bệnh số 34 ."
+        },
+        {
+          "sent_idx": 3,
+          "tag": "LOCATION",
+          "text": "Láng",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 11,
+          "tag": "NAME",
+          "text": "Đ.T.H.",
+          "sentence": "Phát_biểu tại cuộc họp , Chủ_tịch UBND tỉnh Thanh_Hoá Nguyễn_Đình_Xứng khẳng_định việc xuất_hiện trường_hợp bà Đ.T.H. tại Sầm_Sơn đã cảnh_báo lỗ_hổng trong công_tác giám_sát , cách_ly các ca bệnh ở Thanh_Hoá ."
+        },
+        {
+          "sent_idx": 21,
+          "tag": "NAME",
+          "text": "Nguyễn_Chí_Dũng",
+          "sentence": "Bộ_trưởng Bộ Kế_hoạch - đầu_tư Nguyễn_Chí_Dũng là một trong những người đi cùng chuyến bay số_hiệu VN0054 của VietNam_Airlines , hạ_cánh xuống sân_bay Nội_Bài lúc 4h30 sáng 2 - 3 , ngồi cùng khoang hạng thương_gia với nữ bệnh_nhân N.H.N .."
+        }
+      ],
+      "boundary_error": [
+        {
+          "sent_idx": 3,
+          "tag": "LOCATION",
+          "subtype": "longer",
+          "gold_text": "Hoà_Lạc",
+          "pred_text": "Láng - Hoà_Lạc",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 8,
+          "tag": "ORGANIZATION",
+          "subtype": "shorter",
+          "gold_text": "Trung_tâm Kiểm_soát bệnh_tật ( CDC ) Nghệ_An",
+          "pred_text": "Trung_tâm Kiểm_soát bệnh_tật",
+          "sentence": "Liên_quan các trường_hợp tiếp_xúc người nhiễm COVI - 19 , sáng 6 - 8 , ông Nguyễn_Văn_Định - giám_đốc Trung_tâm Kiểm_soát bệnh_tật ( CDC ) Nghệ_An - cho biết kết_quả xét_nghiệm với ông T.V.D. ( ngụ xã Viên Thành , huyện Yên_Thành ) và 3 người tiếp_xúc với ông D. đều cho kết_quả âm_tính ."
+        },
+        {
+          "sent_idx": 9,
+          "tag": "JOB",
+          "subtype": "shorter",
+          "gold_text": "nhân_viên ngân_hàng",
+          "pred_text": "ngân_hàng",
+          "sentence": "Theo đó bệnh_nhân tên N.M.C. , là nhân_viên ngân_hàng tại 38 Hàng Da , phường Hàng Bông , quận Hoàn_Kiếm ."
+        },
+        {
+          "sent_idx": 16,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "subtype": "shorter",
+          "gold_text": "tràn khí màng phổi đã dẫn_lưu",
+          "pred_text": "tràn khí màng phổi",
+          "sentence": "Trước đó , khi điều_trị tại hai bệnh_viện ở Đà_Nẵng , bệnh_nhân viêm phổi nặng trên 10 năm , tràn khí màng phổi đã dẫn_lưu ."
+        },
+        {
+          "sent_idx": 16,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "subtype": "longer",
+          "gold_text": "viêm phổi nặng",
+          "pred_text": "viêm phổi nặng trên 10 năm",
+          "sentence": "Trước đó , khi điều_trị tại hai bệnh_viện ở Đà_Nẵng , bệnh_nhân viêm phổi nặng trên 10 năm , tràn khí màng phổi đã dẫn_lưu ."
+        }
+      ],
+      "false_positive": [
+        {
+          "sent_idx": 6,
+          "tag": "AGE",
+          "text": "64",
+          "sentence": "Khi vào khoa , các bác_sĩ nhận_định tình_trạng viêm phổi trên bệnh_nhân 64 tuổi tuổi , sức_khoẻ suy_kiệt ."
+        },
+        {
+          "sent_idx": 8,
+          "tag": "ORGANIZATION",
+          "text": "CDC",
+          "sentence": "Liên_quan các trường_hợp tiếp_xúc người nhiễm COVI - 19 , sáng 6 - 8 , ông Nguyễn_Văn_Định - giám_đốc Trung_tâm Kiểm_soát bệnh_tật ( CDC ) Nghệ_An - cho biết kết_quả xét_nghiệm với ông T.V.D. ( ngụ xã Viên Thành , huyện Yên_Thành ) và 3 người tiếp_xúc với ông D. đều cho kết_quả âm_tính ."
+        },
+        {
+          "sent_idx": 8,
+          "tag": "LOCATION",
+          "text": "Nghệ_An",
+          "sentence": "Liên_quan các trường_hợp tiếp_xúc người nhiễm COVI - 19 , sáng 6 - 8 , ông Nguyễn_Văn_Định - giám_đốc Trung_tâm Kiểm_soát bệnh_tật ( CDC ) Nghệ_An - cho biết kết_quả xét_nghiệm với ông T.V.D. ( ngụ xã Viên Thành , huyện Yên_Thành ) và 3 người tiếp_xúc với ông D. đều cho kết_quả âm_tính ."
+        },
+        {
+          "sent_idx": 23,
+          "tag": "AGE",
+          "text": "88",
+          "sentence": "Các ca tiên_lượng nặng gồm bà_cụ 88 tuổi bị tai_biến mạch_máu não , bệnh_nhân người Thuỵ_Điển 64 tuổi ung_thư máu , và bệnh_nhân 71 tuổi người Vĩnh_Phúc ung_thư gan ."
+        },
+        {
+          "sent_idx": 23,
+          "tag": "LOCATION",
+          "text": "Thuỵ_Điển",
+          "sentence": "Các ca tiên_lượng nặng gồm bà_cụ 88 tuổi bị tai_biến mạch_máu não , bệnh_nhân người Thuỵ_Điển 64 tuổi ung_thư máu , và bệnh_nhân 71 tuổi người Vĩnh_Phúc ung_thư gan ."
+        }
+      ],
+      "boundary_and_type_error": [
+        {
+          "sent_idx": 50,
+          "gold_tag": "LOCATION",
+          "pred_tag": "JOB",
+          "gold_text": "quán bar Buddha",
+          "pred_text": "nhân_viên quán bar Buddha",
+          "sentence": "Cô là chị và sống cùng nhà với bệnh_nhân 127 ( nam nhân_viên quán bar Buddha ) , làm_việc tại Công_ty Formica - tầng 3 , toà nhà 414 Nguyễn_Thị_Minh_Khai , phường 5 , quận 3 , TP.HCM."
+        },
+        {
+          "sent_idx": 58,
+          "gold_tag": "LOCATION",
+          "pred_tag": "ORGANIZATION",
+          "gold_text": "Trung_tâm Cách_ly và điều_trị Covid - 19 , Bệnh_viện Đa_khoa Trung_ương Huế_Cơ_sở 2",
+          "pred_text": "Trung_tâm Cách_ly và điều_trị Covid - 19",
+          "sentence": "Ngày 2/8 , bệnh_nhân có kết_quả xét_nghiệm dương_tính nCoV , được Bệnh_viện đa_khoa khu_vực Quảng_Nam chuyển đến Trung_tâm Cách_ly và điều_trị Covid - 19 , Bệnh_viện Đa_khoa Trung_ương Huế_Cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 102,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "trung_tâm y quận Hải_Châu",
+          "pred_text": "quận Hải_Châu",
+          "sentence": "Lực_lượng trung_tâm y quận Hải_Châu phun thuốc khử_trùng tại khu_phố bệnh_nhân 418 sinh_sống , sáng 26/7 ."
+        },
+        {
+          "sent_idx": 155,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "tổ công_tác phòng , chống Covid - 19 xã Thạch_Đài",
+          "pred_text": "xã Thạch_Đài",
+          "sentence": "Khoảng 8h30 ngày 6/8 , tổ công_tác phòng , chống Covid - 19 xã Thạch_Đài đi kiểm_tra , đến nhà Khánh ở thôn Kỳ_Phong song nam_sinh không ở nhà ."
+        },
+        {
+          "sent_idx": 181,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Công_an phường Mễ_Trì",
+          "pred_text": "phường Mễ_Trì",
+          "sentence": "Công_an phường Mễ_Trì dựng rào_chắn ở một đoạn ngõ 230 Mễ_Trì_Thượng , nơi ở của bệnh_nhân 447 ."
+        }
+      ],
+      "type_error": [
+        {
+          "sent_idx": 60,
+          "text": "Khoa_Chấn thương chỉnh_hình bệnh_viện Xanh_Pôn",
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Khoa_Chấn thương chỉnh_hình bệnh_viện Xanh_Pôn tối 30/3 hoạt_động sau gần hai ngày cách_ly và 11 người liên_quan \" bệnh_nhân 175 \" xét_nghiệm âm_tính ."
+        },
+        {
+          "sent_idx": 72,
+          "text": "Bệnh_viện Nhiệt_đới trung_ương 2",
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Ngày 28 - 8 , Trung_tâm CDC xét_nghiệm ( lần 3 ) dương_tính với SARS - CoV - 2 , bệnh_nhân được chuyển tới Bệnh_viện Nhiệt_đới trung_ương 2 ."
+        },
+        {
+          "sent_idx": 73,
+          "text": "Khoa_Y học Nhiệt_đới",
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Ngày 27/7 , bệnh_nhân xét_nghiệm dương_tính với nCoV , được chuyển sang Khoa_Y học Nhiệt_đới của Bệnh_viện Đà_Nẵng lúc 23h30 cùng ngày ."
+        },
+        {
+          "sent_idx": 73,
+          "text": "Bệnh_viện Đà_Nẵng",
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Ngày 27/7 , bệnh_nhân xét_nghiệm dương_tính với nCoV , được chuyển sang Khoa_Y học Nhiệt_đới của Bệnh_viện Đà_Nẵng lúc 23h30 cùng ngày ."
+        },
+        {
+          "sent_idx": 99,
+          "text": "591",
+          "gold_tag": "LOCATION",
+          "pred_tag": "PATIENT_ID",
+          "sentence": "Ngoài \" bệnh_nhân 592 \" , tại huyện Duy_Xuyên còn ghi_nhận ca nhiễm mới là \" bệnh_nhân 591 \" , nữ , 63 tuổi , xã Duy_Phước ."
+        }
+      ]
+    },
+    "in_vocab_f1": 0.8641532016756432,
+    "oov_f1": 0.8769716088328074
+  },
+  {
+    "model": "llm_predictions_gemini35_flash_lite_200_fewshot_batch10",
+    "data_level": "word",
+    "eval_samples": 200,
+    "precision": 0.8682572614107884,
+    "recall": 0.8567041965199591,
+    "f1": 0.8624420401854714,
+    "macro_f1": 0.8252646554958136,
+    "best_dev_f1": null,
+    "avg_latency_ms": 1335.568331500108,
+    "train_time_sec": null,
+    "num_params": null,
+    "per_entity": {
+      "AGE": {
+        "precision": 0.6533333333333333,
+        "recall": 1.0,
+        "f1": 0.7903225806451613,
+        "support": 49
+      },
+      "DATE": {
+        "precision": 0.8734177215189873,
+        "recall": 0.9261744966442953,
+        "f1": 0.8990228013029316,
+        "support": 149
+      },
+      "GENDER": {
+        "precision": 0.9148936170212766,
+        "recall": 0.9347826086956522,
+        "f1": 0.924731182795699,
+        "support": 46
+      },
+      "JOB": {
+        "precision": 0.6,
+        "recall": 0.4,
+        "f1": 0.48,
+        "support": 15
+      },
+      "LOCATION": {
+        "precision": 0.8850574712643678,
+        "recall": 0.8676056338028169,
+        "f1": 0.8762446657183498,
+        "support": 355
+      },
+      "NAME": {
+        "precision": 0.9375,
+        "recall": 0.7692307692307693,
+        "f1": 0.8450704225352113,
+        "support": 39
+      },
+      "ORGANIZATION": {
+        "precision": 0.84,
+        "recall": 0.6086956521739131,
+        "f1": 0.7058823529411766,
+        "support": 69
+      },
+      "PATIENT_ID": {
+        "precision": 0.953125,
+        "recall": 0.9606299212598425,
+        "f1": 0.9568627450980391,
+        "support": 127
+      },
+      "SYMPTOM_AND_DISEASE": {
+        "precision": 0.8229166666666666,
+        "recall": 0.7314814814814815,
+        "f1": 0.7745098039215687,
+        "support": 108
+      },
+      "TRANSPORTATION": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 20
+      }
+    },
+    "error_counts": {
+      "total_gold": 977,
+      "total_pred": 964,
+      "exact_match": 837,
+      "type_error": 7,
+      "boundary_error": 51,
+      "boundary_and_type_error": 10,
+      "false_negative_omission": 72,
+      "false_positive_hallucination": 59,
+      "total_fp_strict": 127,
+      "total_fn_strict": 140,
+      "total_error_events": 199
+    },
+    "error_examples": {
+      "boundary_error": [
+        {
+          "sent_idx": 0,
+          "tag": "DATE",
+          "subtype": "shorter",
+          "gold_text": "31 - 7",
+          "pred_text": "7",
+          "sentence": "Từ 24 - 7 đến 31 - 7 , bệnh_nhân được mẹ là bà H.T.P ( 47 tuổi ) đón về nhà ở phường Phước_Hoà ( bằng xe_máy ) , không đi đâu chỉ ra Tạp_hoá Phượng , chợ Vườn_Lài , phường An_Sơn cùng mẹ bán tạp_hoá ở đây ."
+        },
+        {
+          "sent_idx": 0,
+          "tag": "DATE",
+          "subtype": "shorter",
+          "gold_text": "24 - 7",
+          "pred_text": "7",
+          "sentence": "Từ 24 - 7 đến 31 - 7 , bệnh_nhân được mẹ là bà H.T.P ( 47 tuổi ) đón về nhà ở phường Phước_Hoà ( bằng xe_máy ) , không đi đâu chỉ ra Tạp_hoá Phượng , chợ Vườn_Lài , phường An_Sơn cùng mẹ bán tạp_hoá ở đây ."
+        },
+        {
+          "sent_idx": 2,
+          "tag": "DATE",
+          "subtype": "shorter",
+          "gold_text": "29 - 2",
+          "pred_text": "2",
+          "sentence": "Theo đó , Sở Y_tế Bình_Thuận cho biết sau khi xác_định bệnh_nhân số 34 ( nữ_giới 51 tuổi , từ Mỹ về Việt_Nam ngày 29 - 2 có quá_cảnh Qatar ) , Trung_tâm Kiểm_soát bệnh_tật Bình_Thuận đã điều_tra dịch_tễ , khoanh vùng , khử khuẩn , tiến_hành cách_ly người liên_quan đến ca bệnh số 34 ."
+        },
+        {
+          "sent_idx": 3,
+          "tag": "DATE",
+          "subtype": "shorter",
+          "gold_text": "31 - 3",
+          "pred_text": "3",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 3,
+          "tag": "LOCATION",
+          "subtype": "longer",
+          "gold_text": "Hoà_Lạc",
+          "pred_text": "Láng - Hoà_Lạc",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        }
+      ],
+      "false_negative": [
+        {
+          "sent_idx": 0,
+          "tag": "JOB",
+          "text": "bán tạp_hoá",
+          "sentence": "Từ 24 - 7 đến 31 - 7 , bệnh_nhân được mẹ là bà H.T.P ( 47 tuổi ) đón về nhà ở phường Phước_Hoà ( bằng xe_máy ) , không đi đâu chỉ ra Tạp_hoá Phượng , chợ Vườn_Lài , phường An_Sơn cùng mẹ bán tạp_hoá ở đây ."
+        },
+        {
+          "sent_idx": 3,
+          "tag": "LOCATION",
+          "text": "Láng",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 6,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "text": "sức_khoẻ suy_kiệt",
+          "sentence": "Khi vào khoa , các bác_sĩ nhận_định tình_trạng viêm phổi trên bệnh_nhân 64 tuổi tuổi , sức_khoẻ suy_kiệt ."
+        },
+        {
+          "sent_idx": 8,
+          "tag": "NAME",
+          "text": "D.",
+          "sentence": "Liên_quan các trường_hợp tiếp_xúc người nhiễm COVI - 19 , sáng 6 - 8 , ông Nguyễn_Văn_Định - giám_đốc Trung_tâm Kiểm_soát bệnh_tật ( CDC ) Nghệ_An - cho biết kết_quả xét_nghiệm với ông T.V.D. ( ngụ xã Viên Thành , huyện Yên_Thành ) và 3 người tiếp_xúc với ông D. đều cho kết_quả âm_tính ."
+        },
+        {
+          "sent_idx": 9,
+          "tag": "JOB",
+          "text": "nhân_viên ngân_hàng",
+          "sentence": "Theo đó bệnh_nhân tên N.M.C. , là nhân_viên ngân_hàng tại 38 Hàng Da , phường Hàng Bông , quận Hoàn_Kiếm ."
+        }
+      ],
+      "false_positive": [
+        {
+          "sent_idx": 0,
+          "tag": "DATE",
+          "text": "24",
+          "sentence": "Từ 24 - 7 đến 31 - 7 , bệnh_nhân được mẹ là bà H.T.P ( 47 tuổi ) đón về nhà ở phường Phước_Hoà ( bằng xe_máy ) , không đi đâu chỉ ra Tạp_hoá Phượng , chợ Vườn_Lài , phường An_Sơn cùng mẹ bán tạp_hoá ở đây ."
+        },
+        {
+          "sent_idx": 0,
+          "tag": "DATE",
+          "text": "31",
+          "sentence": "Từ 24 - 7 đến 31 - 7 , bệnh_nhân được mẹ là bà H.T.P ( 47 tuổi ) đón về nhà ở phường Phước_Hoà ( bằng xe_máy ) , không đi đâu chỉ ra Tạp_hoá Phượng , chợ Vườn_Lài , phường An_Sơn cùng mẹ bán tạp_hoá ở đây ."
+        },
+        {
+          "sent_idx": 2,
+          "tag": "DATE",
+          "text": "29",
+          "sentence": "Theo đó , Sở Y_tế Bình_Thuận cho biết sau khi xác_định bệnh_nhân số 34 ( nữ_giới 51 tuổi , từ Mỹ về Việt_Nam ngày 29 - 2 có quá_cảnh Qatar ) , Trung_tâm Kiểm_soát bệnh_tật Bình_Thuận đã điều_tra dịch_tễ , khoanh vùng , khử khuẩn , tiến_hành cách_ly người liên_quan đến ca bệnh số 34 ."
+        },
+        {
+          "sent_idx": 3,
+          "tag": "DATE",
+          "text": "25",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 3,
+          "tag": "DATE",
+          "text": "31",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        }
+      ],
+      "boundary_and_type_error": [
+        {
+          "sent_idx": 11,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "UBND tỉnh Thanh_Hoá",
+          "pred_text": "tỉnh Thanh_Hoá",
+          "sentence": "Phát_biểu tại cuộc họp , Chủ_tịch UBND tỉnh Thanh_Hoá Nguyễn_Đình_Xứng khẳng_định việc xuất_hiện trường_hợp bà Đ.T.H. tại Sầm_Sơn đã cảnh_báo lỗ_hổng trong công_tác giám_sát , cách_ly các ca bệnh ở Thanh_Hoá ."
+        },
+        {
+          "sent_idx": 14,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Ban chỉ_đạo phòng_chống dịch_bệnh Covid - 19 Quảng_Trị",
+          "pred_text": "Quảng_Trị",
+          "sentence": "Tối 13/8 , Ban chỉ_đạo phòng_chống dịch_bệnh Covid - 19 Quảng_Trị công_bố thông_tin trên cùng hành_trình của \" bệnh_nhân 904 \" ."
+        },
+        {
+          "sent_idx": 60,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Khoa_Chấn thương chỉnh_hình bệnh_viện Xanh_Pôn",
+          "pred_text": "bệnh_viện Xanh_Pôn",
+          "sentence": "Khoa_Chấn thương chỉnh_hình bệnh_viện Xanh_Pôn tối 30/3 hoạt_động sau gần hai ngày cách_ly và 11 người liên_quan \" bệnh_nhân 175 \" xét_nghiệm âm_tính ."
+        },
+        {
+          "sent_idx": 102,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "trung_tâm y quận Hải_Châu",
+          "pred_text": "quận Hải_Châu",
+          "sentence": "Lực_lượng trung_tâm y quận Hải_Châu phun thuốc khử_trùng tại khu_phố bệnh_nhân 418 sinh_sống , sáng 26/7 ."
+        },
+        {
+          "sent_idx": 121,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Phòng y_tế quận 2",
+          "pred_text": "quận 2",
+          "sentence": "Tối 5 - 5 , bác_sĩ Trương_Thanh_Trung - trưởng Phòng y_tế quận 2 , TP. HCM - xác_nhận với Tuổi_Trẻ Online bệnh_nhân 204 đã dương_tính trở_lại sau 25 ngày xuất_viện sau điều_trị COVID - 19 ."
+        }
+      ],
+      "type_error": [
+        {
+          "sent_idx": 48,
+          "text": "khoa bệnh nhiệt_đới Bệnh_viện Chợ_Rẫy",
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Bác_sĩ Nguyễn_Ngọc_Sang ( khoa bệnh nhiệt_đới Bệnh_viện Chợ_Rẫy ) , một trong các bác_sĩ được chọn chăm_sóc , điều_trị cho hai bệnh_nhân Trung_Quốc nhiễm virus corona trong phòng cách_ly đặc_biệt , cho biết : \" Về bệnh_lý , người cha được xác_định nằm trong diện có nhiều nguy_cơ rơi vào diễn_tiến nặng dẫn đến tử_vong cao khi \" hội_tụ \" các yếu_tố lớn_tuổi , có nhiều bệnh nền như ung_thư phổi , đái_tháo_đường , bệnh mạch vành đặt 2 - 3 stent và tăng huyết_áp … ."
+        },
+        {
+          "sent_idx": 67,
+          "text": "Trạm thu phí Tam_Kỳ",
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Chiều 22/7 , cô_giáo chở con gái đi học cờ_vua tại Trường tiểu_học Ngô_Gia_Tự ( quận Sơn_Trà ) và tiếp_xúc với bạn là nam \" bệnh_nhân 736 \" , 39 tuổi , giám_đốc Trạm thu phí Tam_Kỳ ."
+        },
+        {
+          "sent_idx": 72,
+          "text": "Bệnh_viện Nhiệt_đới trung_ương 2",
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Ngày 28 - 8 , Trung_tâm CDC xét_nghiệm ( lần 3 ) dương_tính với SARS - CoV - 2 , bệnh_nhân được chuyển tới Bệnh_viện Nhiệt_đới trung_ương 2 ."
+        },
+        {
+          "sent_idx": 73,
+          "text": "Bệnh_viện Đà_Nẵng",
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Ngày 27/7 , bệnh_nhân xét_nghiệm dương_tính với nCoV , được chuyển sang Khoa_Y học Nhiệt_đới của Bệnh_viện Đà_Nẵng lúc 23h30 cùng ngày ."
+        },
+        {
+          "sent_idx": 99,
+          "text": "591",
+          "gold_tag": "LOCATION",
+          "pred_tag": "PATIENT_ID",
+          "sentence": "Ngoài \" bệnh_nhân 592 \" , tại huyện Duy_Xuyên còn ghi_nhận ca nhiễm mới là \" bệnh_nhân 591 \" , nữ , 63 tuổi , xã Duy_Phước ."
+        }
+      ]
+    },
+    "in_vocab_f1": 0.862047823421214,
+    "oov_f1": 0.864516129032258
+  },
+  {
+    "model": "llm_predictions_gemini35_flash_lite_200_zeroshot",
+    "data_level": "word",
+    "eval_samples": 200,
+    "precision": 0.8616352201257862,
+    "recall": 0.8413510747185261,
+    "f1": 0.8513723459347489,
+    "macro_f1": 0.8356394037454986,
+    "best_dev_f1": null,
+    "avg_latency_ms": 1634.8244689992862,
+    "train_time_sec": null,
+    "num_params": null,
+    "per_entity": {
+      "AGE": {
+        "precision": 0.8032786885245902,
+        "recall": 1.0,
+        "f1": 0.8909090909090909,
+        "support": 49
+      },
+      "DATE": {
+        "precision": 0.9276315789473685,
+        "recall": 0.9463087248322147,
+        "f1": 0.9368770764119602,
+        "support": 149
+      },
+      "GENDER": {
+        "precision": 0.84,
+        "recall": 0.9130434782608695,
+        "f1": 0.8749999999999999,
+        "support": 46
+      },
+      "JOB": {
+        "precision": 0.5333333333333333,
+        "recall": 0.5333333333333333,
+        "f1": 0.5333333333333333,
+        "support": 15
+      },
+      "LOCATION": {
+        "precision": 0.8502994011976048,
+        "recall": 0.8,
+        "f1": 0.8243831640058056,
+        "support": 355
+      },
+      "NAME": {
+        "precision": 0.9428571428571428,
+        "recall": 0.8461538461538461,
+        "f1": 0.8918918918918919,
+        "support": 39
+      },
+      "ORGANIZATION": {
+        "precision": 0.703125,
+        "recall": 0.6521739130434783,
+        "f1": 0.6766917293233083,
+        "support": 69
+      },
+      "PATIENT_ID": {
+        "precision": 0.968,
+        "recall": 0.952755905511811,
+        "f1": 0.9603174603174602,
+        "support": 127
+      },
+      "SYMPTOM_AND_DISEASE": {
+        "precision": 0.8061224489795918,
+        "recall": 0.7314814814814815,
+        "f1": 0.7669902912621359,
+        "support": 108
+      },
+      "TRANSPORTATION": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 20
+      }
+    },
+    "error_counts": {
+      "total_gold": 977,
+      "total_pred": 954,
+      "exact_match": 822,
+      "type_error": 14,
+      "boundary_error": 55,
+      "boundary_and_type_error": 9,
+      "false_negative_omission": 77,
+      "false_positive_hallucination": 54,
+      "total_fp_strict": 132,
+      "total_fn_strict": 155,
+      "total_error_events": 209
+    },
+    "error_examples": {
+      "false_negative": [
+        {
+          "sent_idx": 0,
+          "tag": "JOB",
+          "text": "bán tạp_hoá",
+          "sentence": "Từ 24 - 7 đến 31 - 7 , bệnh_nhân được mẹ là bà H.T.P ( 47 tuổi ) đón về nhà ở phường Phước_Hoà ( bằng xe_máy ) , không đi đâu chỉ ra Tạp_hoá Phượng , chợ Vườn_Lài , phường An_Sơn cùng mẹ bán tạp_hoá ở đây ."
+        },
+        {
+          "sent_idx": 2,
+          "tag": "GENDER",
+          "text": "nữ_giới",
+          "sentence": "Theo đó , Sở Y_tế Bình_Thuận cho biết sau khi xác_định bệnh_nhân số 34 ( nữ_giới 51 tuổi , từ Mỹ về Việt_Nam ngày 29 - 2 có quá_cảnh Qatar ) , Trung_tâm Kiểm_soát bệnh_tật Bình_Thuận đã điều_tra dịch_tễ , khoanh vùng , khử khuẩn , tiến_hành cách_ly người liên_quan đến ca bệnh số 34 ."
+        },
+        {
+          "sent_idx": 3,
+          "tag": "LOCATION",
+          "text": "Láng",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 6,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "text": "viêm phổi",
+          "sentence": "Khi vào khoa , các bác_sĩ nhận_định tình_trạng viêm phổi trên bệnh_nhân 64 tuổi tuổi , sức_khoẻ suy_kiệt ."
+        },
+        {
+          "sent_idx": 6,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "text": "sức_khoẻ suy_kiệt",
+          "sentence": "Khi vào khoa , các bác_sĩ nhận_định tình_trạng viêm phổi trên bệnh_nhân 64 tuổi tuổi , sức_khoẻ suy_kiệt ."
+        }
+      ],
+      "boundary_error": [
+        {
+          "sent_idx": 3,
+          "tag": "LOCATION",
+          "subtype": "longer",
+          "gold_text": "Hoà_Lạc",
+          "pred_text": "Láng - Hoà_Lạc",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 16,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "subtype": "shorter",
+          "gold_text": "tràn khí màng phổi đã dẫn_lưu",
+          "pred_text": "tràn khí màng phổi",
+          "sentence": "Trước đó , khi điều_trị tại hai bệnh_viện ở Đà_Nẵng , bệnh_nhân viêm phổi nặng trên 10 năm , tràn khí màng phổi đã dẫn_lưu ."
+        },
+        {
+          "sent_idx": 16,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "subtype": "longer",
+          "gold_text": "viêm phổi nặng",
+          "pred_text": "viêm phổi nặng trên 10 năm",
+          "sentence": "Trước đó , khi điều_trị tại hai bệnh_viện ở Đà_Nẵng , bệnh_nhân viêm phổi nặng trên 10 năm , tràn khí màng phổi đã dẫn_lưu ."
+        },
+        {
+          "sent_idx": 21,
+          "tag": "NAME",
+          "subtype": "longer",
+          "gold_text": "Nguyễn_Chí_Dũng",
+          "pred_text": "Bộ_trưởng Bộ Kế_hoạch - đầu_tư Nguyễn_Chí_Dũng",
+          "sentence": "Bộ_trưởng Bộ Kế_hoạch - đầu_tư Nguyễn_Chí_Dũng là một trong những người đi cùng chuyến bay số_hiệu VN0054 của VietNam_Airlines , hạ_cánh xuống sân_bay Nội_Bài lúc 4h30 sáng 2 - 3 , ngồi cùng khoang hạng thương_gia với nữ bệnh_nhân N.H.N .."
+        },
+        {
+          "sent_idx": 33,
+          "tag": "JOB",
+          "subtype": "shorter",
+          "gold_text": "tiểu_thương bán hải_sản",
+          "pred_text": "tiểu_thương",
+          "sentence": "\" Bệnh_nhân 1013 \" , 51 tuổi , tiểu_thương bán hải_sản ở chợ Siêu_Thị , từng được lấy mẫu xét_nghiệm nCoV lần một ngày 16/8 và có kết_quả âm_tính ."
+        }
+      ],
+      "false_positive": [
+        {
+          "sent_idx": 6,
+          "tag": "AGE",
+          "text": "64",
+          "sentence": "Khi vào khoa , các bác_sĩ nhận_định tình_trạng viêm phổi trên bệnh_nhân 64 tuổi tuổi , sức_khoẻ suy_kiệt ."
+        },
+        {
+          "sent_idx": 22,
+          "tag": "DATE",
+          "text": "23h",
+          "sentence": "3 . Những người đi chuyến tàu 23h ngày 21 - 7 , số_hiệu SE7 từ thành_phố Đà_Nẵng đến thành_phố Quảng_Ngãi ."
+        },
+        {
+          "sent_idx": 23,
+          "tag": "AGE",
+          "text": "88",
+          "sentence": "Các ca tiên_lượng nặng gồm bà_cụ 88 tuổi bị tai_biến mạch_máu não , bệnh_nhân người Thuỵ_Điển 64 tuổi ung_thư máu , và bệnh_nhân 71 tuổi người Vĩnh_Phúc ung_thư gan ."
+        },
+        {
+          "sent_idx": 23,
+          "tag": "AGE",
+          "text": "64",
+          "sentence": "Các ca tiên_lượng nặng gồm bà_cụ 88 tuổi bị tai_biến mạch_máu não , bệnh_nhân người Thuỵ_Điển 64 tuổi ung_thư máu , và bệnh_nhân 71 tuổi người Vĩnh_Phúc ung_thư gan ."
+        },
+        {
+          "sent_idx": 23,
+          "tag": "AGE",
+          "text": "71",
+          "sentence": "Các ca tiên_lượng nặng gồm bà_cụ 88 tuổi bị tai_biến mạch_máu não , bệnh_nhân người Thuỵ_Điển 64 tuổi ung_thư máu , và bệnh_nhân 71 tuổi người Vĩnh_Phúc ung_thư gan ."
+        }
+      ],
+      "boundary_and_type_error": [
+        {
+          "sent_idx": 11,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "UBND tỉnh Thanh_Hoá",
+          "pred_text": "Thanh_Hoá",
+          "sentence": "Phát_biểu tại cuộc họp , Chủ_tịch UBND tỉnh Thanh_Hoá Nguyễn_Đình_Xứng khẳng_định việc xuất_hiện trường_hợp bà Đ.T.H. tại Sầm_Sơn đã cảnh_báo lỗ_hổng trong công_tác giám_sát , cách_ly các ca bệnh ở Thanh_Hoá ."
+        },
+        {
+          "sent_idx": 14,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Ban chỉ_đạo phòng_chống dịch_bệnh Covid - 19 Quảng_Trị",
+          "pred_text": "Quảng_Trị",
+          "sentence": "Tối 13/8 , Ban chỉ_đạo phòng_chống dịch_bệnh Covid - 19 Quảng_Trị công_bố thông_tin trên cùng hành_trình của \" bệnh_nhân 904 \" ."
+        },
+        {
+          "sent_idx": 47,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Ban chỉ_đạo phòng , chống dịch_bệnh thành_phố Đà_Nẵng",
+          "pred_text": "thành_phố Đà_Nẵng",
+          "sentence": "Ngày 9/3 , Ban chỉ_đạo phòng , chống dịch_bệnh thành_phố Đà_Nẵng cho_hay , sau khi đến Hà_Nội trên chuyến bay VN54 hôm 2/3 , hai nam du_khách người Anh ( 60 và 66 tuổi ) đã đáp chuyến bay VN163 đến Đà_Nẵng lúc 10h20 cùng ngày ( ghế 2C và 2 A ) ."
+        },
+        {
+          "sent_idx": 68,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Công_an huyện Bá_Thước",
+          "pred_text": "Bá_Thước",
+          "sentence": "Phòng Cảnh_sát giao_thông Công_an tỉnh Thanh_Hoá đã phối_hợp Công_an huyện Bá_Thước rà_soát , đưa 15 người có_mặt trên xe_khách đến Bệnh_viện Đa_khoa Bá_Thước để cách_ly , theo_dõi ."
+        },
+        {
+          "sent_idx": 68,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Phòng Cảnh_sát giao_thông Công_an tỉnh Thanh_Hoá",
+          "pred_text": "Thanh_Hoá",
+          "sentence": "Phòng Cảnh_sát giao_thông Công_an tỉnh Thanh_Hoá đã phối_hợp Công_an huyện Bá_Thước rà_soát , đưa 15 người có_mặt trên xe_khách đến Bệnh_viện Đa_khoa Bá_Thước để cách_ly , theo_dõi ."
+        }
+      ],
+      "type_error": [
+        {
+          "sent_idx": 27,
+          "text": "Bệnh_viện Đa_khoa tỉnh Hải_Dương",
+          "gold_tag": "LOCATION",
+          "pred_tag": "ORGANIZATION",
+          "sentence": "Trong đêm 6 - 8 , bệnh_nhân được chuyển từ khoa truyền_nhiễm của Bệnh_viện Đa_khoa tỉnh Hải_Dương tới Bệnh_viện Bệnh nhiệt_đới trung_ương ."
+        },
+        {
+          "sent_idx": 27,
+          "text": "Bệnh_viện Bệnh nhiệt_đới trung_ương",
+          "gold_tag": "LOCATION",
+          "pred_tag": "ORGANIZATION",
+          "sentence": "Trong đêm 6 - 8 , bệnh_nhân được chuyển từ khoa truyền_nhiễm của Bệnh_viện Đa_khoa tỉnh Hải_Dương tới Bệnh_viện Bệnh nhiệt_đới trung_ương ."
+        },
+        {
+          "sent_idx": 53,
+          "text": "Bệnh viện dã chiến Hòa Vang",
+          "gold_tag": "LOCATION",
+          "pred_tag": "ORGANIZATION",
+          "sentence": "Ngoài_ra trong ngày 21 - 9 có 5 bệnh_nhân được công bố khỏi bệnh , gồm 1 bệnh_nhân tại Bệnh viện dã chiến Hòa Vang ( Đà_Nẵng ) , 2 bệnh nhân tại Bệnh viện Bệnh nhiệt đới trung ương cơ sở Đông Anh ( Hà_Nội ) , 1 bệnh_nhân tại Bệnh viện Bệnh nhiệt đới tỉnh Hải Dương và 1 bệnh_nhân tại Bệnh viện Lao và bệnh phổi Cần Thơ ."
+        },
+        {
+          "sent_idx": 53,
+          "text": "Bệnh viện Bệnh nhiệt đới trung ương cơ sở Đông Anh",
+          "gold_tag": "LOCATION",
+          "pred_tag": "ORGANIZATION",
+          "sentence": "Ngoài_ra trong ngày 21 - 9 có 5 bệnh_nhân được công bố khỏi bệnh , gồm 1 bệnh_nhân tại Bệnh viện dã chiến Hòa Vang ( Đà_Nẵng ) , 2 bệnh nhân tại Bệnh viện Bệnh nhiệt đới trung ương cơ sở Đông Anh ( Hà_Nội ) , 1 bệnh_nhân tại Bệnh viện Bệnh nhiệt đới tỉnh Hải Dương và 1 bệnh_nhân tại Bệnh viện Lao và bệnh phổi Cần Thơ ."
+        },
+        {
+          "sent_idx": 53,
+          "text": "Bệnh viện Lao và bệnh phổi Cần Thơ",
+          "gold_tag": "LOCATION",
+          "pred_tag": "ORGANIZATION",
+          "sentence": "Ngoài_ra trong ngày 21 - 9 có 5 bệnh_nhân được công bố khỏi bệnh , gồm 1 bệnh_nhân tại Bệnh viện dã chiến Hòa Vang ( Đà_Nẵng ) , 2 bệnh nhân tại Bệnh viện Bệnh nhiệt đới trung ương cơ sở Đông Anh ( Hà_Nội ) , 1 bệnh_nhân tại Bệnh viện Bệnh nhiệt đới tỉnh Hải Dương và 1 bệnh_nhân tại Bệnh viện Lao và bệnh phổi Cần Thơ ."
+        }
+      ]
+    },
+    "in_vocab_f1": 0.851828890266584,
+    "oov_f1": 0.8490566037735848
+  },
+  {
+    "model": "llm_predictions_gemini35_flash_lite_200_zeroshot_batch10",
+    "data_level": "word",
+    "eval_samples": 200,
+    "precision": 0.8819810326659642,
+    "recall": 0.8567041965199591,
+    "f1": 0.8691588785046729,
+    "macro_f1": 0.8285601168911931,
+    "best_dev_f1": null,
+    "avg_latency_ms": 1670.1037789999464,
+    "train_time_sec": null,
+    "num_params": null,
+    "per_entity": {
+      "AGE": {
+        "precision": 0.7538461538461538,
+        "recall": 1.0,
+        "f1": 0.8596491228070176,
+        "support": 49
+      },
+      "DATE": {
+        "precision": 0.9539473684210527,
+        "recall": 0.9731543624161074,
+        "f1": 0.9634551495016611,
+        "support": 149
+      },
+      "GENDER": {
+        "precision": 0.7837837837837838,
+        "recall": 0.6304347826086957,
+        "f1": 0.6987951807228915,
+        "support": 46
+      },
+      "JOB": {
+        "precision": 0.6153846153846154,
+        "recall": 0.5333333333333333,
+        "f1": 0.5714285714285715,
+        "support": 15
+      },
+      "LOCATION": {
+        "precision": 0.8760563380281691,
+        "recall": 0.8760563380281691,
+        "f1": 0.8760563380281691,
+        "support": 355
+      },
+      "NAME": {
+        "precision": 0.9375,
+        "recall": 0.7692307692307693,
+        "f1": 0.8450704225352113,
+        "support": 39
+      },
+      "ORGANIZATION": {
+        "precision": 0.8653846153846154,
+        "recall": 0.6521739130434783,
+        "f1": 0.743801652892562,
+        "support": 69
+      },
+      "PATIENT_ID": {
+        "precision": 0.9453125,
+        "recall": 0.952755905511811,
+        "f1": 0.9490196078431371,
+        "support": 127
+      },
+      "SYMPTOM_AND_DISEASE": {
+        "precision": 0.8315789473684211,
+        "recall": 0.7314814814814815,
+        "f1": 0.7783251231527094,
+        "support": 108
+      },
+      "TRANSPORTATION": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 20
+      }
+    },
+    "error_counts": {
+      "total_gold": 977,
+      "total_pred": 949,
+      "exact_match": 837,
+      "type_error": 8,
+      "boundary_error": 39,
+      "boundary_and_type_error": 10,
+      "false_negative_omission": 83,
+      "false_positive_hallucination": 55,
+      "total_fp_strict": 112,
+      "total_fn_strict": 140,
+      "total_error_events": 195
+    },
+    "error_examples": {
+      "false_negative": [
+        {
+          "sent_idx": 0,
+          "tag": "JOB",
+          "text": "bán tạp_hoá",
+          "sentence": "Từ 24 - 7 đến 31 - 7 , bệnh_nhân được mẹ là bà H.T.P ( 47 tuổi ) đón về nhà ở phường Phước_Hoà ( bằng xe_máy ) , không đi đâu chỉ ra Tạp_hoá Phượng , chợ Vườn_Lài , phường An_Sơn cùng mẹ bán tạp_hoá ở đây ."
+        },
+        {
+          "sent_idx": 2,
+          "tag": "GENDER",
+          "text": "nữ_giới",
+          "sentence": "Theo đó , Sở Y_tế Bình_Thuận cho biết sau khi xác_định bệnh_nhân số 34 ( nữ_giới 51 tuổi , từ Mỹ về Việt_Nam ngày 29 - 2 có quá_cảnh Qatar ) , Trung_tâm Kiểm_soát bệnh_tật Bình_Thuận đã điều_tra dịch_tễ , khoanh vùng , khử khuẩn , tiến_hành cách_ly người liên_quan đến ca bệnh số 34 ."
+        },
+        {
+          "sent_idx": 3,
+          "tag": "GENDER",
+          "text": "nữ",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 3,
+          "tag": "LOCATION",
+          "text": "Láng",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 5,
+          "tag": "GENDER",
+          "text": "nữ",
+          "sentence": "Ca bệnh 1.035 : nữ 34 tuổi , ở Nam_Sách , Hải_Dương , từ Đài_Loan nhập_cảnh sân_bay Cam_Ranh ngày 7 - 8 trên chuyến bay VJ2849 , được cách_ly tập_trung tại Trung_tâm Giáo_dục quốc_phòng an_ninh , ĐH Nha_Trang , Khánh_Hoà ."
+        }
+      ],
+      "boundary_error": [
+        {
+          "sent_idx": 3,
+          "tag": "LOCATION",
+          "subtype": "longer",
+          "gold_text": "Hoà_Lạc",
+          "pred_text": "Láng - Hoà_Lạc",
+          "sentence": "Bệnh_nhân 218 : nữ , 43 tuổi , quốc_tịch Việt_Nam , địa_chỉ tại Phú_Xá , Thái_Nguyên , về nước trên chuyến bay SU290 ( số ghế 46 G ) ngày 25 - 3 , sau nhập_cảnh được cách_ly tập_trung tại Đại_học FPT ở Láng - Hoà_Lạc ( Hà_Nội ) . Từ 31 - 3 bệnh_nhân được cách_ly , điều_trị tại Bệnh_viện Bệnh nhiệt_đới trung_ương cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 16,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "subtype": "shorter",
+          "gold_text": "tràn khí màng phổi đã dẫn_lưu",
+          "pred_text": "tràn khí màng phổi",
+          "sentence": "Trước đó , khi điều_trị tại hai bệnh_viện ở Đà_Nẵng , bệnh_nhân viêm phổi nặng trên 10 năm , tràn khí màng phổi đã dẫn_lưu ."
+        },
+        {
+          "sent_idx": 33,
+          "tag": "JOB",
+          "subtype": "shorter",
+          "gold_text": "tiểu_thương bán hải_sản",
+          "pred_text": "tiểu_thương",
+          "sentence": "\" Bệnh_nhân 1013 \" , 51 tuổi , tiểu_thương bán hải_sản ở chợ Siêu_Thị , từng được lấy mẫu xét_nghiệm nCoV lần một ngày 16/8 và có kết_quả âm_tính ."
+        },
+        {
+          "sent_idx": 39,
+          "tag": "SYMPTOM_AND_DISEASE",
+          "subtype": "longer",
+          "gold_text": "phổi tắc_nghẽn mạn_tính",
+          "pred_text": "phổi tắc_nghẽn mạn_tính ( COPD )",
+          "sentence": "Ông có tiền_sử bị phổi tắc_nghẽn mạn_tính ( COPD ) và u ác niệu_quản đã phẫu_thuật cách đây hai năm ."
+        },
+        {
+          "sent_idx": 50,
+          "tag": "LOCATION",
+          "subtype": "shorter",
+          "gold_text": "tầng 3 , toà nhà 414 Nguyễn_Thị_Minh_Khai",
+          "pred_text": "414 Nguyễn_Thị_Minh_Khai",
+          "sentence": "Cô là chị và sống cùng nhà với bệnh_nhân 127 ( nam nhân_viên quán bar Buddha ) , làm_việc tại Công_ty Formica - tầng 3 , toà nhà 414 Nguyễn_Thị_Minh_Khai , phường 5 , quận 3 , TP.HCM."
+        }
+      ],
+      "false_positive": [
+        {
+          "sent_idx": 6,
+          "tag": "AGE",
+          "text": "64",
+          "sentence": "Khi vào khoa , các bác_sĩ nhận_định tình_trạng viêm phổi trên bệnh_nhân 64 tuổi tuổi , sức_khoẻ suy_kiệt ."
+        },
+        {
+          "sent_idx": 8,
+          "tag": "NAME",
+          "text": "Nguyễn_Văn_Định",
+          "sentence": "Liên_quan các trường_hợp tiếp_xúc người nhiễm COVI - 19 , sáng 6 - 8 , ông Nguyễn_Văn_Định - giám_đốc Trung_tâm Kiểm_soát bệnh_tật ( CDC ) Nghệ_An - cho biết kết_quả xét_nghiệm với ông T.V.D. ( ngụ xã Viên Thành , huyện Yên_Thành ) và 3 người tiếp_xúc với ông D. đều cho kết_quả âm_tính ."
+        },
+        {
+          "sent_idx": 23,
+          "tag": "AGE",
+          "text": "88",
+          "sentence": "Các ca tiên_lượng nặng gồm bà_cụ 88 tuổi bị tai_biến mạch_máu não , bệnh_nhân người Thuỵ_Điển 64 tuổi ung_thư máu , và bệnh_nhân 71 tuổi người Vĩnh_Phúc ung_thư gan ."
+        },
+        {
+          "sent_idx": 23,
+          "tag": "AGE",
+          "text": "64",
+          "sentence": "Các ca tiên_lượng nặng gồm bà_cụ 88 tuổi bị tai_biến mạch_máu não , bệnh_nhân người Thuỵ_Điển 64 tuổi ung_thư máu , và bệnh_nhân 71 tuổi người Vĩnh_Phúc ung_thư gan ."
+        },
+        {
+          "sent_idx": 23,
+          "tag": "AGE",
+          "text": "71",
+          "sentence": "Các ca tiên_lượng nặng gồm bà_cụ 88 tuổi bị tai_biến mạch_máu não , bệnh_nhân người Thuỵ_Điển 64 tuổi ung_thư máu , và bệnh_nhân 71 tuổi người Vĩnh_Phúc ung_thư gan ."
+        }
+      ],
+      "boundary_and_type_error": [
+        {
+          "sent_idx": 11,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "UBND tỉnh Thanh_Hoá",
+          "pred_text": "Thanh_Hoá",
+          "sentence": "Phát_biểu tại cuộc họp , Chủ_tịch UBND tỉnh Thanh_Hoá Nguyễn_Đình_Xứng khẳng_định việc xuất_hiện trường_hợp bà Đ.T.H. tại Sầm_Sơn đã cảnh_báo lỗ_hổng trong công_tác giám_sát , cách_ly các ca bệnh ở Thanh_Hoá ."
+        },
+        {
+          "sent_idx": 14,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Ban chỉ_đạo phòng_chống dịch_bệnh Covid - 19 Quảng_Trị",
+          "pred_text": "Quảng_Trị",
+          "sentence": "Tối 13/8 , Ban chỉ_đạo phòng_chống dịch_bệnh Covid - 19 Quảng_Trị công_bố thông_tin trên cùng hành_trình của \" bệnh_nhân 904 \" ."
+        },
+        {
+          "sent_idx": 47,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "Ban chỉ_đạo phòng , chống dịch_bệnh thành_phố Đà_Nẵng",
+          "pred_text": "thành_phố Đà_Nẵng",
+          "sentence": "Ngày 9/3 , Ban chỉ_đạo phòng , chống dịch_bệnh thành_phố Đà_Nẵng cho_hay , sau khi đến Hà_Nội trên chuyến bay VN54 hôm 2/3 , hai nam du_khách người Anh ( 60 và 66 tuổi ) đã đáp chuyến bay VN163 đến Đà_Nẵng lúc 10h20 cùng ngày ( ghế 2C và 2 A ) ."
+        },
+        {
+          "sent_idx": 48,
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "gold_text": "khoa bệnh nhiệt_đới Bệnh_viện Chợ_Rẫy",
+          "pred_text": "Bệnh_viện Chợ_Rẫy",
+          "sentence": "Bác_sĩ Nguyễn_Ngọc_Sang ( khoa bệnh nhiệt_đới Bệnh_viện Chợ_Rẫy ) , một trong các bác_sĩ được chọn chăm_sóc , điều_trị cho hai bệnh_nhân Trung_Quốc nhiễm virus corona trong phòng cách_ly đặc_biệt , cho biết : \" Về bệnh_lý , người cha được xác_định nằm trong diện có nhiều nguy_cơ rơi vào diễn_tiến nặng dẫn đến tử_vong cao khi \" hội_tụ \" các yếu_tố lớn_tuổi , có nhiều bệnh nền như ung_thư phổi , đái_tháo_đường , bệnh mạch vành đặt 2 - 3 stent và tăng huyết_áp … ."
+        },
+        {
+          "sent_idx": 50,
+          "gold_tag": "LOCATION",
+          "pred_tag": "JOB",
+          "gold_text": "quán bar Buddha",
+          "pred_text": "nhân_viên quán bar Buddha",
+          "sentence": "Cô là chị và sống cùng nhà với bệnh_nhân 127 ( nam nhân_viên quán bar Buddha ) , làm_việc tại Công_ty Formica - tầng 3 , toà nhà 414 Nguyễn_Thị_Minh_Khai , phường 5 , quận 3 , TP.HCM."
+        }
+      ],
+      "type_error": [
+        {
+          "sent_idx": 58,
+          "text": "Trung_tâm Cách_ly và điều_trị Covid - 19 , Bệnh_viện Đa_khoa Trung_ương Huế_Cơ_sở 2",
+          "gold_tag": "LOCATION",
+          "pred_tag": "ORGANIZATION",
+          "sentence": "Ngày 2/8 , bệnh_nhân có kết_quả xét_nghiệm dương_tính nCoV , được Bệnh_viện đa_khoa khu_vực Quảng_Nam chuyển đến Trung_tâm Cách_ly và điều_trị Covid - 19 , Bệnh_viện Đa_khoa Trung_ương Huế_Cơ_sở 2 ."
+        },
+        {
+          "sent_idx": 60,
+          "text": "Khoa_Chấn thương chỉnh_hình bệnh_viện Xanh_Pôn",
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Khoa_Chấn thương chỉnh_hình bệnh_viện Xanh_Pôn tối 30/3 hoạt_động sau gần hai ngày cách_ly và 11 người liên_quan \" bệnh_nhân 175 \" xét_nghiệm âm_tính ."
+        },
+        {
+          "sent_idx": 72,
+          "text": "Bệnh_viện Nhiệt_đới trung_ương 2",
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Ngày 28 - 8 , Trung_tâm CDC xét_nghiệm ( lần 3 ) dương_tính với SARS - CoV - 2 , bệnh_nhân được chuyển tới Bệnh_viện Nhiệt_đới trung_ương 2 ."
+        },
+        {
+          "sent_idx": 73,
+          "text": "Khoa_Y học Nhiệt_đới",
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Ngày 27/7 , bệnh_nhân xét_nghiệm dương_tính với nCoV , được chuyển sang Khoa_Y học Nhiệt_đới của Bệnh_viện Đà_Nẵng lúc 23h30 cùng ngày ."
+        },
+        {
+          "sent_idx": 73,
+          "text": "Bệnh_viện Đà_Nẵng",
+          "gold_tag": "ORGANIZATION",
+          "pred_tag": "LOCATION",
+          "sentence": "Ngày 27/7 , bệnh_nhân xét_nghiệm dương_tính với nCoV , được chuyển sang Khoa_Y học Nhiệt_đới của Bệnh_viện Đà_Nẵng lúc 23h30 cùng ngày ."
+        }
+      ]
+    },
+    "in_vocab_f1": 0.8672456575682383,
+    "oov_f1": 0.8789808917197452
+  },
+  {
     "model": "phobert_word_crf",
     "data_level": "word",
     "eval_samples": 3000,
