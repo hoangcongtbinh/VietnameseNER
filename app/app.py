@@ -142,6 +142,7 @@ st.markdown(
 def get_bilstm_predictor():
     """Nạp predictor BiLSTM-CRF trực tiếp từ checkpoint đã huấn luyện."""
     search_paths = [
+        ROOT_DIR / "checkpoints" / "bilstm_crf" / "best.pt",
         ROOT_DIR / "checkpoints" / "bilstm_crf" / "best_model.pt",
         ROOT_DIR / "checkpoints" / "test_run" / "best.pt",
     ]
@@ -152,9 +153,11 @@ def get_bilstm_predictor():
             break
 
     if ckpt_path is None:
-        candidates = list((ROOT_DIR / "checkpoints").glob("**/*.pt"))
-        if candidates:
-            ckpt_path = candidates[0]
+        for pattern in ("bilstm*/**/*.pt", "test_run/**/*.pt"):
+            candidates = sorted((ROOT_DIR / "checkpoints").glob(pattern))
+            if candidates:
+                ckpt_path = candidates[0]
+                break
 
     if ckpt_path is None:
         return None, "Chưa tìm thấy file weights (.pt)"
@@ -162,6 +165,37 @@ def get_bilstm_predictor():
     try:
         from src.models.bilstm_crf.inference import BiLSTMCRFPredictor
         predictor = BiLSTMCRFPredictor(checkpoint_path=ckpt_path)
+        return predictor, str(ckpt_path.relative_to(ROOT_DIR))
+    except Exception as e:
+        return None, f"Lỗi khi nạp checkpoint: {e}"
+
+
+@st.cache_resource(show_spinner="Đang nạp mô hình PhoBERT-CRF từ checkpoint...")
+def get_phobert_predictor():
+    """Nạp predictor PhoBERT-CRF trực tiếp từ checkpoint đã huấn luyện."""
+    search_paths = [
+        ROOT_DIR / "checkpoints" / "phobert" / "best.pt",
+        ROOT_DIR / "checkpoints" / "phobert" / "best_model.pt",
+    ]
+    ckpt_path = None
+    for p in search_paths:
+        if p.exists():
+            ckpt_path = p
+            break
+
+    if ckpt_path is None:
+        for pattern in ("phobert/*.pt", "phobert*/**/*.pt"):
+            candidates = sorted((ROOT_DIR / "checkpoints").glob(pattern))
+            if candidates:
+                ckpt_path = candidates[0]
+                break
+
+    if ckpt_path is None:
+        return None, "Chưa tìm thấy file weights (.pt) trong checkpoints/phobert/"
+
+    try:
+        from src.models.pretrained.transformer_ner import TransformerNERPredictor
+        predictor = TransformerNERPredictor(checkpoint_path=ckpt_path)
         return predictor, str(ckpt_path.relative_to(ROOT_DIR))
     except Exception as e:
         return None, f"Lỗi khi nạp checkpoint: {e}"
@@ -188,6 +222,7 @@ if "shot_type" not in st.session_state:
     st.session_state["shot_type"] = "few_shot"
 
 bilstm_model, bilstm_status = get_bilstm_predictor()
+phobert_model, phobert_status = get_phobert_predictor()
 
 
 # Lấy cấu hình đang hoạt động
@@ -247,6 +282,9 @@ if "has_run_comparison" not in st.session_state:
 if "bilstm_card_result" not in st.session_state:
     st.session_state["bilstm_card_result"] = None
 
+if "phobert_card_result" not in st.session_state:
+    st.session_state["phobert_card_result"] = None
+
 if "llm_card_result" not in st.session_state:
     st.session_state["llm_card_result"] = None
 
@@ -255,6 +293,7 @@ current_cfg = (selected_model_id, shot_type)
 if st.session_state.get("prev_model_cfg") != current_cfg:
     st.session_state["has_run_comparison"] = False
     st.session_state["bilstm_card_result"] = None
+    st.session_state["phobert_card_result"] = None
     st.session_state["llm_card_result"] = None
     st.session_state["prev_model_cfg"] = current_cfg
 
@@ -273,6 +312,7 @@ with col_random:
             # Tuyệt đối không gọi mô hình hay thuật toán khi bấm Random
             st.session_state["has_run_comparison"] = False
             st.session_state["bilstm_card_result"] = None
+            st.session_state["phobert_card_result"] = None
             st.session_state["llm_card_result"] = None
             st.rerun()
 with col_settings:
@@ -316,7 +356,10 @@ with col_settings:
             st.success(f"🟢 **BiLSTM-CRF:** Đã kết nối (`{bilstm_status}`)")
         else:
             st.warning(f"🟡 **BiLSTM-CRF:** {bilstm_status}")
-        st.info("🟡 **PhoBERT-CRF:** Chưa có checkpoint (Nhánh 2 do TV2 phụ trách)")
+        if phobert_model is not None:
+            st.success(f"🟢 **PhoBERT-CRF:** Đã kết nối (`{phobert_status}`)")
+        else:
+            st.warning(f"🟡 **PhoBERT-CRF:** {phobert_status}")
 
         # Cập nhật reactive khi thay đổi trong popover
         if chosen_model != st.session_state.get("selected_model_id"):
@@ -340,6 +383,7 @@ user_text = st.text_area(
 if user_text.strip() != st.session_state.get("prev_user_text"):
     st.session_state["has_run_comparison"] = False
     st.session_state["bilstm_card_result"] = None
+    st.session_state["phobert_card_result"] = None
     st.session_state["llm_card_result"] = None
     st.session_state["prev_user_text"] = user_text.strip()
 
@@ -426,24 +470,66 @@ with col1:
     st.markdown(card1_html, unsafe_allow_html=True)
 
 # ----------------------------------------------------
-# CỘT 2: PhoBERT-CRF (Pretrained SOTA - TV2) - TRUNG THỰC VỀ TIẾN ĐỘ
+# CỘT 2: PhoBERT-CRF (Pretrained SOTA - TV2)
 # ----------------------------------------------------
 with col2:
-    phobert_ckpt = ROOT_DIR / "checkpoints" / "phobert"
-    if phobert_ckpt.exists() and any(phobert_ckpt.glob("*.pt")):
+    phobert_subtitle = "vinai/phobert-base-v2 + CRF (Pretrained)"
+    if phobert_model is not None:
+        m_cfg = phobert_model.cfg.get("model", {})
+        head_name = "CRF" if m_cfg.get("use_crf", True) else "Linear"
+        phobert_subtitle = f"{m_cfg.get('name', 'vinai/phobert-base-v2')} + {head_name} (Pretrained)"
+
+    if not text_to_eval:
         card2_html = render_model_card(
             title="2. PhoBERT-CRF",
-            subtitle="vinai/phobert-base-v2 (Pretrained Transformer)",
+            subtitle=phobert_subtitle,
             title_color="#818cf8",
-            status_message="Đang nạp checkpoint PhoBERT...",
+            status_badge="⏸️ Chờ nhập liệu",
+            status_message="Vui lòng nhập văn bản hoặc bấm '🎲 Random' để nạp câu kiểm thử.",
+        )
+    elif not st.session_state.get("has_run_comparison"):
+        card2_html = render_model_card(
+            title="2. PhoBERT-CRF",
+            subtitle=phobert_subtitle,
+            title_color="#818cf8",
+            status_badge="⏸️ Chờ kích hoạt",
+            status_message="Nhấn nút '🚀 So Sánh 3 Mô Hình' ở trên để bắt đầu suy luận.",
         )
     else:
-        card2_html = render_model_card(
-            title="2. PhoBERT-CRF",
-            subtitle="vinai/phobert-base-v2 (Pretrained Transformer)",
-            title_color="#818cf8",
-            status_message="Mô hình PhoBERT-CRF chưa được huấn luyện (Nhánh 2 do TV2 phụ trách). Chưa có checkpoint để đo độ trễ và dự đoán thực tế.",
-        )
+        if btn_predict or st.session_state.get("phobert_card_result") is None:
+            if phobert_model is not None:
+                try:
+                    t0 = time.perf_counter()
+                    pred_pairs2 = phobert_model.predict(text_to_eval)
+                    lat2 = (time.perf_counter() - t0) * 1000.0
+                    tokens2 = [p[0] for p in pred_pairs2]
+                    tags2 = [p[1] for p in pred_pairs2]
+                    card2_html = render_model_card(
+                        title="2. PhoBERT-CRF",
+                        subtitle=phobert_subtitle,
+                        title_color="#818cf8",
+                        latency_ms=lat2,
+                        tokens=tokens2,
+                        tags=tags2,
+                    )
+                except Exception as e:
+                    card2_html = render_model_card(
+                        title="2. PhoBERT-CRF",
+                        subtitle=phobert_subtitle,
+                        title_color="#818cf8",
+                        error_message=f"Lỗi khi thực thi mô hình PhoBERT-CRF: {e}",
+                    )
+            else:
+                card2_html = render_model_card(
+                    title="2. PhoBERT-CRF",
+                    subtitle=phobert_subtitle,
+                    title_color="#818cf8",
+                    status_message=f"Không thể nạp checkpoint PhoBERT ({phobert_status}). Vui lòng kiểm tra file checkpoints/phobert/best.pt.",
+                )
+            st.session_state["phobert_card_result"] = card2_html
+        else:
+            card2_html = st.session_state["phobert_card_result"]
+
     st.markdown(card2_html, unsafe_allow_html=True)
 
 # ----------------------------------------------------
@@ -614,11 +700,11 @@ st.subheader("📊 Bảng Đối So Sánh 3 Trường Phái Kỹ Thuật")
 comp_table = """
 | Tiêu Chí So Sánh | 1. BiLSTM-CRF (From Scratch) | 2. PhoBERT-CRF (Pretrained) | 3. LLM (In-Context Learning) |
 | :--- | :--- | :--- | :--- |
-| **Cách tiếp cận** | Huấn luyện từ đầu (Word + CharCNN + CRF) | Tinh chỉnh mô hình tiền huấn luyện | Prompting Few-shot (`gemini-3.5-flash-lite`) |
-| **Độ trễ suy luận** | **Siêu nhanh (~3.36 ms/câu)** | *Chưa đo đạc (chờ checkpoint TV2)* | Chậm (~1,357 ms/câu qua API) |
-| **Tài nguyên yêu cầu** | Rất nhẹ (Chạy tốt trên CPU) | Cần GPU vừa (2 - 4GB VRAM) | Cần API Cloud hoặc GPU lớn |
-| **Span F1 (Thực tế)** | **92.42%** *(P: 93.46% / R: 91.41%, 3000 câu)* | *Chưa đo đạc (chờ checkpoint TV2)* | **86.62%** *(P: 85.16% / R: 88.13%, 200 câu)* |
-| **Xử lý OOV (Từ mới)** | Khá (**80.05% F1** vs In-Vocab 93.99%) | *Chưa đo đạc (nhờ Subword BPE)* | **Tốt nhất (87.70% F1** vs In-Vocab 86.42%) |
-| **Rủi ro chính** | Giảm Recall trên từ OOV (75.23% R) | Cần dữ liệu gán nhãn lớn để train | Bắt thừa / Hallucination (39.90% lỗi) & lệch biên (32.12%) |
+| **Cách tiếp cận** | Huấn luyện từ đầu (Word + Char-CNN + CRF) | Tinh chỉnh `vinai/phobert-base-v2` + CRF (mức từ) | Prompting Few-shot (`gemini-3.5-flash-lite`) |
+| **Độ trễ suy luận** | **Siêu nhanh (~3.11 ms/câu)** | Nhanh (~8.20 ms/câu trên GPU) | Chậm (~415.65 ms/câu qua API) |
+| **Tài nguyên yêu cầu** | Rất nhẹ (~4.24M tham số, chạy tốt trên CPU) | Trung bình (~134.42M tham số, tối ưu với GPU) | Cần API Cloud hoặc GPU lớn |
+| **Span F1 (Thực tế)** | **92.63%** *(P: 93.05% / R: 92.20%, 3.000 câu)* | **95.93%** *(P: 95.87% / R: 95.99%, 3.000 câu)* | **89.55%** *(P: 89.04% / R: 90.07%, 3.000 câu)* |
+| **Xử lý OOV (Từ mới)** | Khá (**80.83% F1** vs In-Vocab 94.13%) | **Tốt nhất (92.54% F1** vs In-Vocab 96.39%) | Tốt (**87.56% F1** vs In-Vocab 89.81%) |
+| **Rủi ro chính** | Giảm Recall trên từ OOV (76.82% R) & bỏ sót (436 FN) | Lệch biên (192 lỗi) & phụ thuộc tách từ đầu vào | Đoán thừa / Hallucination (686 FP) & lệch biên (423 lỗi) |
 """
 st.markdown(comp_table)
