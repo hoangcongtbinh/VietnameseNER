@@ -174,3 +174,116 @@ def test_parse_batch_llm_response_to_bio():
     assert set(res.keys()) == {0, 1}
     assert res[0][0] == ["O", "B-PATIENT_ID", "O", "B-LOCATION"]
     assert res[1][0] == ["O", "B-DATE", "I-DATE", "I-DATE", "O"]
+
+
+def test_run_llm_eval_resume(tmp_path):
+    from src.llm_experiments.run_llm_eval import run_evaluation
+
+    in_path = tmp_path / "test.conll"
+    in_path.write_text(
+        "Hà_Nội\tB-LOCATION\n"
+        "đẹp\tO\n\n"
+        "47\tB-AGE\n"
+        "tuổi\tO\n",
+        encoding="utf-8",
+    )
+    out_path = tmp_path / "preds.txt"
+    # Giả lập file đã chạy xong câu 0 trước đó
+    out_path.write_text(
+        "Hà_Nội\tB-LOCATION\tB-LOCATION\n"
+        "đẹp\tO\tO\n\n",
+        encoding="utf-8",
+    )
+
+    metrics = run_evaluation(
+        input_file=in_path,
+        output_file=out_path,
+        dataset="phoner",
+        shot_type="few_shot",
+        provider="mock",
+        delay=0.0,
+        batch_size=1,
+        resume=True,
+    )
+    assert metrics["total_samples"] == 2
+    # Câu 0 giữ nguyên dự đoán B-LOCATION, câu 1 được mock đoán là O
+    lines = out_path.read_text(encoding="utf-8").strip().splitlines()
+    assert lines[0] == "Hà_Nội\tB-LOCATION\tB-LOCATION"
+    assert any(line.startswith("47\tB-AGE\t") for line in lines)
+
+
+def test_gemini_thinking_config_and_thought_part_filtering(monkeypatch):
+    from src.llm_experiments.run_llm_eval import LLMClient
+
+    captured_payloads = []
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {"text": "Internal reasoning trace...", "thought": True},
+                                {"text": '[{"entity": "Hà Nội", "label": "LOCATION"}]'},
+                            ]
+                        }
+                    }
+                ]
+            }
+
+    def fake_post(url, json=None, timeout=None):
+        captured_payloads.append(json)
+        return FakeResponse()
+
+    monkeypatch.setattr("src.llm_experiments.run_llm_eval.requests.post", fake_post)
+
+    client_min = LLMClient(
+        provider="gemini",
+        model="gemma-4-31b-it",
+        api_key="test-key",
+        thinking_level="MINIMAL",
+    )
+    out = client_min.generate("test prompt")
+    assert out == '[{"entity": "Hà Nội", "label": "LOCATION"}]'
+    assert captured_payloads[0]["generationConfig"]["thinkingConfig"] == {
+        "thinkingLevel": "MINIMAL"
+    }
+
+    client_none = LLMClient(
+        provider="gemini",
+        model="gemini-3.5-flash-lite",
+        api_key="test-key",
+        thinking_level=None,
+    )
+    client_none.generate("test prompt 2")
+    assert "thinkingConfig" not in captured_payloads[1]["generationConfig"]
+
+
+def test_gemma4_suite_zero_and_few_shot_mock(tmp_path):
+    from scripts.test_gemma4_31b import run_gemma4_suite
+
+    in_path = tmp_path / "mini.conll"
+    sents = []
+    for i in range(12):
+        sents.append(f"Bệnh_nhân\tO\n{100 + i}\tB-PATIENT_ID\nở\tO\nHà_Nội\tB-LOCATION\n")
+    in_path.write_text("\n".join(sents), encoding="utf-8")
+
+    out_dir = tmp_path / "outputs"
+    results = run_gemma4_suite(
+        input_file=in_path,
+        output_dir=out_dir,
+        provider="mock",
+        batch_size=10,
+        max_samples=12,
+        thinking_level="MINIMAL",
+        delay=0.0,
+    )
+    assert set(results.keys()) == {"zero_shot", "few_shot"}
+    assert results["zero_shot"]["total_samples"] == 12
+    assert results["few_shot"]["total_samples"] == 12
+    assert (out_dir / "gemma4_31b_12_zeroshot_batch10_minimal.txt").exists()
+    assert (out_dir / "gemma4_31b_12_fewshot_batch10_minimal.txt").exists()
+    assert (out_dir / "gemma4_31b_12_comparison_batch10_minimal.json").exists()

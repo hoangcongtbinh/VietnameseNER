@@ -308,9 +308,11 @@ def log_final_evaluation(
 
     import wandb
 
+    final_log: Dict[str, Any] = {}
     canonical = extract_canonical_summary(summary_metrics)
     for k, v in canonical.items():
         wb_run.summary[k] = v
+        final_log[k] = v
 
     if per_entity:
         per_entity_rows = []
@@ -321,15 +323,20 @@ def log_final_evaluation(
             sup = int(vals.get("support", 0))
             per_entity_rows.append([ent, p, r, f1, sup])
             wb_run.summary[f"per_entity/{ent}_f1"] = f1
+            final_log[f"per_entity/{ent}_f1"] = f1
         if per_entity_rows:
-            wb_run.log(
-                {
-                    "per_entity_metrics": wandb.Table(
-                        columns=["entity", "precision", "recall", "f1", "support"],
-                        data=per_entity_rows,
-                    )
-                }
+            per_entity_table = wandb.Table(
+                columns=["entity", "precision", "recall", "f1", "support"],
+                data=per_entity_rows,
             )
+            final_log["per_entity_metrics"] = per_entity_table
+            if hasattr(wandb, "plot") and hasattr(wandb.plot, "bar"):
+                final_log["per_entity_f1_bar"] = wandb.plot.bar(
+                    per_entity_table,
+                    "entity",
+                    "f1",
+                    title="F1 theo từng loại thực thể",
+                )
 
     if error_counts:
         err_rows = []
@@ -337,16 +344,21 @@ def log_final_evaluation(
             if key in error_counts and error_counts[key] is not None:
                 val = int(error_counts[key])
                 wb_run.summary[f"errors/{key}"] = val
+                final_log[f"errors/{key}"] = val
                 err_rows.append([key, val])
         if err_rows:
-            wb_run.log(
-                {
-                    "error_breakdown": wandb.Table(
-                        columns=["category", "count"],
-                        data=err_rows,
-                    )
-                }
+            err_table = wandb.Table(
+                columns=["category", "count"],
+                data=err_rows,
             )
+            final_log["error_breakdown"] = err_table
+            if hasattr(wandb, "plot") and hasattr(wandb.plot, "bar"):
+                final_log["error_breakdown_bar"] = wandb.plot.bar(
+                    err_table,
+                    "category",
+                    "count",
+                    title="Phân bố lỗi theo loại",
+                )
 
     if error_examples:
         ex_rows = []
@@ -357,13 +369,9 @@ def log_final_evaluation(
                 if isinstance(item, dict):
                     ex_rows.append(_format_error_example_row(str(err_type), item))
         if ex_rows:
-            wb_run.log(
-                {
-                    "error_examples": wandb.Table(
-                        columns=["error_type", "sent_idx", "gold", "pred", "sentence"],
-                        data=ex_rows,
-                    )
-                }
+            final_log["error_examples"] = wandb.Table(
+                columns=["error_type", "sent_idx", "gold", "pred", "sentence"],
+                data=ex_rows,
             )
 
     if sentence_records:
@@ -380,33 +388,52 @@ def log_final_evaluation(
             ]
             for rec in sentence_records
         ]
-        wb_run.log(
-            {
-                "sentence_predictions": wandb.Table(
-                    columns=[
-                        "sent_idx",
-                        "status",
-                        "error_types",
-                        "sentence",
-                        "gold_bio",
-                        "pred_bio",
-                        "gold_entities",
-                        "pred_entities",
-                    ],
-                    data=sent_rows,
-                )
-            }
+        final_log["sentence_predictions"] = wandb.Table(
+            columns=[
+                "sent_idx",
+                "status",
+                "error_types",
+                "sentence",
+                "gold_bio",
+                "pred_bio",
+                "gold_entities",
+                "pred_entities",
+            ],
+            data=sent_rows,
         )
+
+    test_bar_keys = (
+        ("test/precision", "Precision"),
+        ("test/recall", "Recall"),
+        ("test/f1", "Micro-F1"),
+        ("test/macro_f1", "Macro-F1"),
+        ("test/in_vocab_f1", "In-Vocab F1"),
+        ("test/oov_f1", "OOV F1"),
+    )
+    test_bar_rows = [
+        [label, float(canonical[key])]
+        for key, label in test_bar_keys
+        if key in canonical
+    ]
+    if test_bar_rows:
+        test_table = wandb.Table(columns=["metric", "score"], data=test_bar_rows)
+        final_log["test_metrics_summary"] = test_table
+        if hasattr(wandb, "plot") and hasattr(wandb.plot, "bar"):
+            final_log["test_metrics_bar"] = wandb.plot.bar(
+                test_table,
+                "metric",
+                "score",
+                title="Chỉ số tổng thể tập Test",
+            )
 
     if confusion_matrix and confusion_matrix.get("labels") and confusion_matrix.get("matrix"):
         cm_labels = [str(lbl) for lbl in confusion_matrix["labels"]]
         cm_matrix = confusion_matrix["matrix"]
         cm_rows = [[lbl, *[int(v) for v in row]] for lbl, row in zip(cm_labels, cm_matrix)]
-        wb_run.log(
-            {
-                "confusion_matrix_table": wandb.Table(
-                    columns=["gold \\ pred", *cm_labels],
-                    data=cm_rows,
-                )
-            }
+        final_log["confusion_matrix_table"] = wandb.Table(
+            columns=["gold \\ pred", *cm_labels],
+            data=cm_rows,
         )
+
+    if final_log:
+        wb_run.log(final_log)
