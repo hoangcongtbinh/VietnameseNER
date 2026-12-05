@@ -170,3 +170,100 @@ def test_predictor_save_load_and_predict_entities(tmp_path):
     # Kiểm tra câu rỗng
     assert predictor.predict("   ") == []
     assert predictor.predict_entities("   ") == []
+
+
+def test_evaluate_all_levels_oov_max_samples_and_per_entity_table(tmp_path):
+    import json
+
+    from scripts.evaluate_all import (
+        collect_experiment_results,
+        format_markdown_table,
+        format_per_entity_markdown_table,
+    )
+
+    # Tạo tập train word và syllable khác nhau để kiểm tra chọn đúng vocab theo level
+    word_train = tmp_path / "word_train.conll"
+    word_train.write_text("Hà_Nội B-LOCATION\nlà O\nthủ_đô O\n\n", encoding="utf-8")
+
+    syl_train = tmp_path / "syllable_train.conll"
+    syl_train.write_text("Hà B-LOCATION\nNội I-LOCATION\nlà O\n\n", encoding="utf-8")
+
+    # Tạo 1 checkpoint mức word với 2 câu
+    ckpt_dir = tmp_path / "checkpoints" / "phobert_word_linear"
+    ckpt_dir.mkdir(parents=True)
+    (ckpt_dir / "test_pred.tsv").write_text(
+        "Hà_Nội\tB-LOCATION\tB-LOCATION\n"
+        "đẹp\tO\tO\n\n"
+        "FPT\tB-ORGANIZATION\tO\n",
+        encoding="utf-8",
+    )
+    (ckpt_dir / "metrics.json").write_text(
+        json.dumps(
+            {
+                "data_level": "word",
+                "best_dev_f1": 0.95,
+                "avg_latency_ms": 3.5,
+                "train_time_sec": 125.0,
+                "num_params": 135_000_000,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    # Tạo 1 output LLM mức syllable với 1 câu
+    llm_dir = tmp_path / "outputs"
+    llm_dir.mkdir(parents=True)
+    (llm_dir / "llm_predictions_demo_syllable.txt").write_text(
+        "Hà\tB-LOCATION\tB-LOCATION\n"
+        "Nội\tI-LOCATION\tI-LOCATION\n",
+        encoding="utf-8",
+    )
+    (llm_dir / "llm_predictions_demo_syllable.json").write_text(
+        json.dumps({"data_level": "syllable", "avg_latency_ms": 420.0}),
+        encoding="utf-8",
+    )
+
+    # 1. Đánh giá full
+    res_full = collect_experiment_results(
+        checkpoints_dir=tmp_path / "checkpoints",
+        train_conll=word_train,
+        llm_outputs_dir=llm_dir,
+        syllable_train_conll=syl_train,
+    )
+    assert len(res_full) == 2
+    by_model = {r["model"]: r for r in res_full}
+
+    phobert = by_model["phobert_word_linear"]
+    assert phobert["data_level"] == "word"
+    assert phobert["eval_samples"] == 2
+    assert phobert["in_vocab_f1"] == pytest.approx(1.0)
+    assert phobert["oov_f1"] == pytest.approx(0.0)
+
+    # LLM mức syllable: "Hà Nội" nằm trong syllable_train -> phải là In-Vocab F1 = 1.0
+    llm = by_model["llm_predictions_demo_syllable"]
+    assert llm["data_level"] == "syllable"
+    assert llm["eval_samples"] == 1
+    assert llm["in_vocab_f1"] == pytest.approx(1.0)
+    assert llm["oov_f1"] == pytest.approx(0.0)
+
+    # 2. Đánh giá giới hạn max_samples=1 (so sánh công bằng)
+    res_sub = collect_experiment_results(
+        checkpoints_dir=tmp_path / "checkpoints",
+        train_conll=word_train,
+        llm_outputs_dir=llm_dir,
+        syllable_train_conll=syl_train,
+        max_samples=1,
+    )
+    phobert_sub = next(r for r in res_sub if r["model"] == "phobert_word_linear")
+    assert phobert_sub["eval_samples"] == 1
+    assert phobert_sub["f1"] == pytest.approx(1.0)
+
+    # 3. Kiểm tra bảng Markdown tổng quan & bảng Per-Entity F1
+    table_md = format_markdown_table(res_full)
+    for col in ("Level", "Samples", "Params", "Train Time", "135.00M", "2m 5s"):
+        assert col in table_md
+
+    per_ent_md = format_per_entity_markdown_table(res_full)
+    assert "LOCATION" in per_ent_md
+    assert "ORGANIZATION" in per_ent_md
+    assert "Macro F1" in per_ent_md

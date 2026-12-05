@@ -1,0 +1,160 @@
+# Danh sách toàn bộ kịch bản thực nghiệm cho Đề tài 7 (Vietnamese NER)
+# Hỗ trợ cả kịch bản đơn lẻ (overrides) lẫn tinh chỉnh siêu tham số (grid).
+# Chạy bằng:
+#   python scripts/run_experiments.py --status
+#   python scripts/run_experiments.py --tag core --use_wandb
+#   python scripts/run_experiments.py --tag ablation --use_wandb
+#   python scripts/run_experiments.py --tag tuning --use_wandb
+
+defaults:
+  wandb_project: vietnamese-ner
+  wandb_entity: null
+  state_file: outputs/experiment_state.json
+
+experiments:
+  # ============================================================================
+  # 1. NHÁNH BiLSTM-CRF (Baseline + Ablation + Word vs Syllable)
+  # ============================================================================
+  - id: bilstm_crf
+    runner: bilstm
+    base_config: configs/bilstm_crf.yaml
+    wandb_group: bilstm-crf-word
+    tags: [core, bilstm, word]
+    description: "BiLSTM-CRF đầy đủ (Char-CNN + CRF) ở mức từ"
+    overrides:
+      data.level: word
+      model.use_char: true
+      model.char_encoder_type: cnn
+      model.use_crf: true
+
+  - id: bilstm_word_no_char
+    runner: bilstm
+    base_config: configs/bilstm_crf.yaml
+    wandb_group: ablation-bilstm
+    tags: [ablation, bilstm, word]
+    description: "Ablation: BiLSTM-CRF bỏ Character Embedding"
+    overrides:
+      model.use_char: false
+      model.use_crf: true
+
+  - id: bilstm_word_no_crf
+    runner: bilstm
+    base_config: configs/bilstm_crf.yaml
+    wandb_group: ablation-bilstm
+    tags: [ablation, bilstm, word]
+    description: "Ablation: BiLSTM + Char-CNN bỏ lớp CRF (dùng Softmax)"
+    overrides:
+      model.use_char: true
+      model.use_crf: false
+
+  - id: bilstm_word_char_bilstm
+    runner: bilstm
+    base_config: configs/bilstm_crf.yaml
+    wandb_group: ablation-bilstm
+    tags: [ablation, bilstm, word]
+    description: "Ablation: Đổi Char-CNN sang Char-BiLSTM"
+    overrides:
+      model.use_char: true
+      model.char_encoder_type: bilstm
+      model.use_crf: true
+
+  - id: bilstm_syllable_full
+    runner: bilstm
+    base_config: configs/bilstm_crf.yaml
+    wandb_group: bilstm-crf-syllable
+    tags: [core, level_compare, bilstm, syllable]
+    description: "So sánh mức âm tiết vs mức từ: BiLSTM-CRF trên dữ liệu syllable"
+    overrides:
+      data.train: data/processed/syllable/train.conll
+      data.dev: data/processed/syllable/dev.conll
+      data.test: data/processed/syllable/test.conll
+      data.level: syllable
+
+  # ============================================================================
+  # 2. NHÁNH PRETRAINED TRANSFORMER (PhoBERT & XLM-R + Ablation + Word/Syllable)
+  # ============================================================================
+  - id: phobert_word_linear
+    runner: transformer
+    base_config: configs/phobert.yaml
+    wandb_group: phobert-word
+    tags: [core, phobert, word]
+    description: "PhoBERT-base-v2 + Linear head (mức từ)"
+    overrides:
+      model.use_crf: false
+      model.freeze_backbone: false
+
+  - id: phobert_word_crf
+    runner: transformer
+    base_config: configs/phobert.yaml
+    wandb_group: phobert-word
+    tags: [ablation, phobert, word]
+    description: "Ablation: PhoBERT-base-v2 + CRF head (mức từ)"
+    overrides:
+      model.use_crf: true
+      model.freeze_backbone: false
+
+  - id: phobert_word_frozen
+    runner: transformer
+    base_config: configs/phobert.yaml
+    wandb_group: ablation-phobert
+    tags: [ablation, phobert, word]
+    description: "Ablation: PhoBERT-base-v2 đóng băng backbone"
+    overrides:
+      model.use_crf: false
+      model.freeze_backbone: true
+
+  - id: xlmr_syllable_linear
+    runner: transformer
+    base_config: configs/xlm_r.yaml
+    wandb_group: xlm-r-syllable
+    tags: [core, level_compare, xlm-r, syllable]
+    description: "XLM-RoBERTa-base + Linear head (mức âm tiết)"
+    overrides:
+      model.use_crf: false
+      model.freeze_backbone: false
+
+  - id: xlmr_syllable_crf
+    runner: transformer
+    base_config: configs/xlm_r.yaml
+    wandb_group: xlm-r-syllable
+    tags: [ablation, xlm-r, syllable]
+    description: "Ablation: XLM-RoBERTa-base + CRF head (mức âm tiết)"
+    overrides:
+      model.use_crf: true
+      model.freeze_backbone: false
+
+  - id: xlmr_word_linear
+    runner: transformer
+    base_config: configs/xlm_r.yaml
+    wandb_group: xlm-r-word
+    tags: [level_compare, xlm-r, word]
+    description: "So sánh mức từ vs mức âm tiết: XLM-RoBERTa-base trên dữ liệu word"
+    overrides:
+      data.train: data/processed/word/train.conll
+      data.dev: data/processed/word/dev.conll
+      data.test: data/processed/word/test.conll
+      data.level: word
+      model.use_crf: false
+
+  # ============================================================================
+  # 3. TINH CHỈNH SIÊU THAM SỐ (GRID SEARCH — TUẦN 4)
+  # ============================================================================
+  - id: tune_bilstm_word
+    runner: bilstm
+    base_config: configs/bilstm_crf.yaml
+    wandb_group: tune-bilstm-word
+    tags: [tuning, bilstm, word]
+    description: "Grid search lr & dropout cho BiLSTM-CRF (word)"
+    grid:
+      train.lr: [0.001, 0.003]
+      model.dropout: [0.33, 0.5]
+
+  - id: tune_phobert_word
+    runner: transformer
+    base_config: configs/phobert.yaml
+    wandb_group: tune-phobert-word
+    tags: [tuning, phobert, word]
+    description: "Grid search lr & dropout cho PhoBERT-base-v2 (word)"
+    grid:
+      train.lr: [0.00002, 0.00003, 0.00005]
+      model.dropout: [0.1, 0.2]
