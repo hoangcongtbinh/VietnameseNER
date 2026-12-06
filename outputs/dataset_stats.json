@@ -1,0 +1,108 @@
+{
+  "word": {
+    "train": {
+      "num_sents": 5027,
+      "num_tokens": 132511,
+      "num_entities": 15767,
+      "entity_counts": {
+        "AGE": 682,
+        "DATE": 2549,
+        "GENDER": 542,
+        "JOB": 205,
+        "LOCATION": 5398,
+        "NAME": 349,
+        "ORGANIZATION": 1137,
+        "PATIENT_ID": 3240,
+        "SYMPTOM_AND_DISEASE": 1439,
+        "TRANSPORTATION": 226
+      }
+    },
+    "dev": {
+      "num_sents": 2000,
+      "num_tokens": 56283,
+      "num_entities": 7478,
+      "entity_counts": {
+        "AGE": 361,
+        "DATE": 1103,
+        "GENDER": 277,
+        "JOB": 132,
+        "LOCATION": 2737,
+        "NAME": 188,
+        "ORGANIZATION": 551,
+        "PATIENT_ID": 1276,
+        "SYMPTOM_AND_DISEASE": 766,
+        "TRANSPORTATION": 87
+      }
+    },
+    "test": {
+      "num_sents": 3000,
+      "num_tokens": 85678,
+      "num_entities": 11735,
+      "entity_counts": {
+        "AGE": 582,
+        "DATE": 1654,
+        "GENDER": 462,
+        "JOB": 173,
+        "LOCATION": 4441,
+        "NAME": 318,
+        "ORGANIZATION": 771,
+        "PATIENT_ID": 2005,
+        "SYMPTOM_AND_DISEASE": 1136,
+        "TRANSPORTATION": 193
+      }
+    }
+  },
+  "syllable": {
+    "train": {
+      "num_sents": 5027,
+      "num_tokens": 167541,
+      "num_entities": 15767,
+      "entity_counts": {
+        "AGE": 682,
+        "DATE": 2549,
+        "GENDER": 542,
+        "JOB": 205,
+        "LOCATION": 5398,
+        "NAME": 349,
+        "ORGANIZATION": 1137,
+        "PATIENT_ID": 3240,
+        "SYMPTOM_AND_DISEASE": 1439,
+        "TRANSPORTATION": 226
+      }
+    },
+    "dev": {
+      "num_sents": 2000,
+      "num_tokens": 71325,
+      "num_entities": 7478,
+      "entity_counts": {
+        "AGE": 361,
+        "DATE": 1103,
+        "GENDER": 277,
+        "JOB": 132,
+        "LOCATION": 2737,
+        "NAME": 188,
+        "ORGANIZATION": 551,
+        "PATIENT_ID": 1276,
+        "SYMPTOM_AND_DISEASE": 766,
+        "TRANSPORTATION": 87
+      }
+    },
+    "test": {
+      "num_sents": 3000,
+      "num_tokens": 108354,
+      "num_entities": 11735,
+      "entity_counts": {
+        "AGE": 582,
+        "DATE": 1654,
+        "GENDER": 462,
+        "JOB": 173,
+        "LOCATION": 4441,
+        "NAME": 318,
+        "ORGANIZATION": 771,
+        "PATIENT_ID": 2005,
+        "SYMPTOM_AND_DISEASE": 1136,
+        "TRANSPORTATION": 193
+      }
+    }
+  }
+}

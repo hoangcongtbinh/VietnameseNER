@@ -19,20 +19,6 @@ ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from scripts.analyze_oov import compute_oov_metrics, parse_prediction_file
-from src.data_loader.conll_dataset import read_conll
-from src.evaluation.metrics import compute_span_metrics
-from src.evaluation.wandb_logger import (
-    build_run_metadata,
-    infer_data_level,
-    init_wandb_run,
-    log_final_evaluation,
-)
-from src.llm_experiments.error_analysis import (
-    analyze_span_errors,
-    build_sentence_error_records,
-    compute_token_confusion_matrix,
-)
 from src.llm_experiments.parser import (
     parse_batch_llm_response_to_bio,
     parse_llm_response_to_bio,
@@ -41,13 +27,18 @@ from src.llm_experiments.prompts import build_batch_ner_prompt, build_ner_prompt
 
 load_dotenv()
 
-DEFAULT_MODEL_ID = "gemma-4-31b-it"
+DEFAULT_MODEL_ID = "gemini-3.5-flash-lite"
 DEFAULT_PROVIDER = "gemini"
 
 # Danh sách mô hình đồng bộ giữa CLI đánh giá và trang Streamlit Demo
 AVAILABLE_MODELS: Dict[str, Dict[str, str]] = {
+    "gemini-3.5-flash-lite": {
+        "label": "gemini-3.5-flash-lite (Google AI Studio - Ưu tiên mặc định, Nhanh & Ổn định)",
+        "provider": "gemini",
+        "api_key_env": "GEMINI_API_KEY",
+    },
     "gemma-4-31b-it": {
-        "label": "gemma-4-31b-it (Google AI Studio - Ưu tiên mặc định)",
+        "label": "gemma-4-31b-it (Google AI Studio)",
         "provider": "gemini",
         "api_key_env": "GEMINI_API_KEY",
     },
@@ -63,11 +54,6 @@ AVAILABLE_MODELS: Dict[str, Dict[str, str]] = {
     },
     "gemini-3.5-flash": {
         "label": "gemini-3.5-flash (Google AI Studio)",
-        "provider": "gemini",
-        "api_key_env": "GEMINI_API_KEY",
-    },
-    "gemini-3.5-flash-lite": {
-        "label": "gemini-3.5-flash-lite (Google AI Studio - Nhanh & Ổn định)",
         "provider": "gemini",
         "api_key_env": "GEMINI_API_KEY",
     },
@@ -348,6 +334,22 @@ def run_evaluation(
     print(f"  • Batch size : {batch_size}")
     print(f"  • Giới hạn   : {max_samples if max_samples else 'Toàn bộ tập test'}")
     print(f"{'='*60}\n")
+
+    # Lazy-import các module kéo theo PyTorch/W&B/seqeval chỉ khi chạy đánh giá CLI
+    from scripts.analyze_oov import compute_oov_metrics, parse_prediction_file
+    from src.data_loader.conll_dataset import read_conll
+    from src.evaluation.metrics import compute_span_metrics
+    from src.evaluation.wandb_logger import (
+        build_run_metadata,
+        infer_data_level,
+        init_wandb_run,
+        log_final_evaluation,
+    )
+    from src.llm_experiments.error_analysis import (
+        analyze_span_errors,
+        build_sentence_error_records,
+        compute_token_confusion_matrix,
+    )
 
     # Đọc dữ liệu CoNLL
     sentences: List[Tuple[List[str], List[str]]] = read_conll(input_path)

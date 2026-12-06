@@ -1,0 +1,171 @@
+% Biên dịch bằng XeLaTeX hoặc LuaLaTeX để hỗ trợ tiếng Việt Unicode.
+% Báo cáo giữa kỳ - Mốc Tuần 3 (tối đa 4 trang nội dung).
+\documentclass[11pt,a4paper]{article}
+\usepackage[final]{acl}
+
+% Hỗ trợ tiếng Việt với XeLaTeX / LuaLaTeX
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+\setotherlanguage{english}
+
+% Các gói hỗ trợ toán, bảng biểu, hình ảnh và căn lề
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{microtype}
+
+\title{Báo cáo Giữa kỳ: Nhận dạng Thực thể có tên Tiếng Việt trên Dữ liệu PhoNER\_COVID19}
+
+\author{
+  Nguyễn Minh Huy (24022356) \quad
+  Nguyễn Công Anh (24022254) \quad
+  Nguyễn Hoàng Công (24022272) \\
+  Trường Đại học Công nghệ, ĐHQGHN \\
+  \texttt{\{24022356, 24022254, 24022272\}@vnu.edu.vn}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Báo cáo này tổng hợp tiến độ thực hiện sau 3 tuần đầu tiên của đồ án Nhận dạng thực thể có tên tiếng Việt trên bộ dữ liệu PhoNER\_COVID19 \citep{truong-etal-2021-covid}. Đến cuối Tuần 3, nhóm đã hoàn thiện pipeline tiền xử lý dữ liệu dùng chung cho cả mức từ và mức âm tiết, tự cài đặt và kiểm thử hoàn chỉnh kiến trúc baseline BiLSTM-CRF kết hợp Char-CNN với 27 kiểm thử đơn vị đạt 100\%, đồng thời xây dựng module \texttt{TransformerNER} với 8 kiểm thử đơn vị đạt 100\% và thu được các kết quả đầu tiên trên PhoBERT. Trên toàn bộ 3.000 câu kiểm thử (11.735 thực thể), baseline \texttt{bilstm\_word\_baseline} đạt 92.31\% Micro-F1 và 80.03\% OOV-F1, trong khi phiên bản tinh chỉnh toàn mạng \texttt{phobert\_word\_linear} đạt 95.53\% Micro-F1 và nâng OOV-F1 lên 92.50\%. Báo cáo đồng thời trình bày các khó khăn kỹ thuật gặp phải cùng kế hoạch chi tiết cho giai đoạn ablation, đối chứng XLM-RoBERTa, thử nghiệm mở rộng với LLM và hoàn thiện hệ thống trong 3 tuần còn lại.
+\end{abstract}
+
+\section{Tiến độ thực hiện (Tuần 1--3)}
+\label{sec:progress}
+
+So với kế hoạch đề ra trong Proposal, nhóm bám sát tiến độ ở các hạng mục chính và duy trì lịch sử commit đều đặn trên GitHub cùng log huấn luyện trên Weights \& Biases (\texttt{hoangcongtbinh-uet/vietnamese-ner}):
+
+\begin{itemize}
+    \item Dữ liệu và hạ tầng đánh giá (100\%): hoàn thiện script tải, chuẩn hóa Unicode NFC, chuyển đổi nhất quán IOB1 sang IOB2 và định dạng CoNLL hai cột cho cả hai cấp độ từ và âm tiết. Tập từ vựng huấn luyện mức từ gồm 4.671 từ duy nhất; tỷ lệ thực thể OOV trên tập kiểm thử đạt 11.84\% ở mức từ (1.389 trên 11.735 thực thể) và 7.35\% ở mức âm tiết (863 trên 11.735 thực thể). Xây dựng module đánh giá thống nhất dùng \texttt{seqeval} theo chuẩn Strict IOB2 có tách riêng chỉ số In-Vocab F1 và OOV F1.
+    \item Baseline BiLSTM-CRF tự cài đặt từ đầu (100\% cài đặt và baseline): tự cài đặt hoàn chỉnh \texttt{BiLSTMCRF} (4.24M tham số) gồm nhúng từ 300 chiều có Word Dropout ($p=0.05$), tầng trích xuất đặc trưng ký tự Char-CNN (nhúng ký tự 30 chiều, 50 bộ lọc $k=3$, che đệm $-10^9$ trước max-pooling), BiLSTM hai lớp (256 ẩn mỗi chiều) và Linear-Chain CRF tự cài thuật toán Forward Log-Sum-Exp cùng giải mã Viterbi có ràng buộc BIO. Bộ 27 kiểm thử đơn vị (bao gồm đối chiếu Forward và Viterbi với vét cạn $K^T$, sai số nhỏ hơn $10^{-4}$) đạt 100\%. Nhóm đã hoàn tất chạy kiểm chứng pipeline (\texttt{test\_run}) và huấn luyện baseline chính thức (\texttt{bilstm\_word\_baseline}).
+    \item Phương pháp chính \texttt{TransformerNER} (80\%): thiết kế và kiểm thử xong kiến trúc \texttt{TransformerNER} (Hình~\ref{fig:ms_arch}) với cơ chế đồng bộ subword đầu tiên bằng \texttt{torch.gather}, hỗ trợ cả Linear Head và CRF Head, tối ưu hóa phân tầng AdamW với 8 kiểm thử đơn vị đạt 100\%. Đã hoàn tất hai cấu hình sơ bộ trên PhoBERT (\texttt{vinai/phobert-base-v2}) \citep{nguyen-nguyen-2020-phobert} gồm đóng băng backbone (\texttt{phobert\_word\_frozen}) và tinh chỉnh toàn mạng (\texttt{phobert\_word\_linear}).
+    \item Nhánh mở rộng LLM và Demo (20\%): đã khảo sát quy ước gán nhãn chính thức của PhoNER\_COVID19 và bắt đầu thiết kế khung prompt JSON chuẩn hóa để triển khai ở Tuần 5.
+\end{itemize}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.94\textwidth]{figures/fig_architecture.png}
+\caption{Kiến trúc hai nhánh học sâu đã hoàn thiện cài đặt tại mốc Tuần 3: BiLSTM-CRF tự cài đặt (trái) và \texttt{TransformerNER} với cơ chế đồng bộ subword đầu tiên (phải).}
+\label{fig:ms_arch}
+\end{figure*}
+
+\section{Kết quả Baseline và Thử nghiệm Sơ bộ}
+\label{sec:results}
+
+\paragraph{Thiết lập thí nghiệm.}
+Tất cả các lượt chạy cố định \texttt{seed=42} và đánh giá trên cùng tập kiểm thử chuẩn 3.000 câu (11.735 thực thể). BiLSTM-CRF được huấn luyện trên GPU NVIDIA RTX 4060 Laptop với Adam, tốc độ học $10^{-3}$, kích thước lô 32, cắt gradient 5.0, tối đa 50 epoch và patience 7. Các cấu hình PhoBERT được huấn luyện trên GPU Kaggle T4 với AdamW, kích thước lô 16 tích lũy 2 bước, độ dài tối đa 256 subword, tốc độ học backbone $3\times 10^{-5}$, head $10^{-3}$, weight decay $0.01$, tối đa 15 epoch và patience 4.
+
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccccrr}
+\toprule
+\textbf{Cấu hình} & \textbf{Mô tả (mức từ)} & \textbf{Dev F1} & \textbf{Test F1} & \textbf{Macro F1} & \textbf{In-Vocab} & \textbf{OOV F1} & \textbf{Params} & \textbf{Train} & \textbf{Latency (ms)} \\
+\midrule
+\texttt{test\_run} & BiLSTM-CRF (chạy thử kiểm chứng) & 76.05 & 75.78 & 51.19 & 77.71 & 58.09 & 4.24M & -- & 1.51 \\
+\texttt{bilstm\_word\_baseline} & BiLSTM-CRF + Char-CNN (Baseline) & 93.07 & 92.31 & 89.40 & 93.90 & 80.03 & 4.24M & -- & -- \\
+\texttt{phobert\_word\_frozen} & PhoBERT (đóng băng backbone) & 86.49 & 86.37 & 81.91 & 87.17 & 79.78 & 134.42M & 8m46s & 7.14 \\
+\texttt{phobert\_word\_linear} & PhoBERT (tinh chỉnh + Linear Head) & \textbf{96.39} & \textbf{95.53} & \textbf{94.14} & \textbf{95.93} & \textbf{92.50} & 134.42M & 14m43s & 7.09 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Kết quả baseline BiLSTM-CRF và các cấu hình PhoBERT sơ bộ trên toàn bộ 3.000 câu kiểm thử (đơn vị F1: \%).}
+\label{tab:ms_results}
+\end{table*}
+
+\paragraph{Nhận xét từ bảng kết quả tổng quan.}
+Bảng~\ref{tab:ms_results} tổng hợp kết quả tại mốc Tuần 3 và cho thấy ba nhận định chính:
+\begin{enumerate}
+    \item Baseline BiLSTM-CRF ổn định nhưng nhạy với từ ngoài từ điển: mô hình tự cài đặt \texttt{bilstm\_word\_baseline} \citep{huang-etal-2015-bidirectional, ma-hovy-2016-end} đạt 92.31\% Test F1 và 93.90\% In-Vocab F1 dù chỉ dùng 4.24M tham số. Tuy nhiên, khi gặp thực thể chứa từ chưa xuất hiện trong tập huấn luyện, OOV-F1 giảm mạnh 13.87 điểm xuống 80.03\%.
+    \item Đóng băng backbone không đủ thích ứng cho miền y tế: cấu hình \texttt{phobert\_word\_frozen} chỉ đạt 86.37\% Test F1 (thấp hơn BiLSTM-CRF tự cài đặt 5.94 điểm), cho thấy biểu diễn đóng băng từ văn bản tổng quát chưa đáp ứng tốt đặc thù thực thể dịch tễ.
+    \item Tinh chỉnh toàn mạng PhoBERT cải thiện vượt trội: \texttt{phobert\_word\_linear} đạt 95.53\% Test F1 (cao hơn BiLSTM-CRF 3.22 điểm) và nâng OOV-F1 lên 92.50\% (cao hơn 12.47 điểm), chứng minh ưu thế của tách từ BPE và ngữ cảnh tiền huấn luyện.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Loại thực thể} & \textbf{Support} & \textbf{PhoBERT Frozen} & \textbf{PhoBERT Linear} \\
+\midrule
+\texttt{AGE} & 582 & 92.26 & \textbf{96.80} \\
+\texttt{DATE} & 1.654 & 97.66 & \textbf{98.88} \\
+\texttt{GENDER} & 462 & 91.10 & \textbf{97.16} \\
+\texttt{JOB} & 173 & 43.14 & \textbf{81.76} \\
+\texttt{LOCATION} & 4.441 & 83.97 & \textbf{95.54} \\
+\texttt{NAME} & 318 & 88.92 & \textbf{94.38} \\
+\texttt{ORGANIZATION} & 771 & 55.65 & \textbf{90.65} \\
+\texttt{PATIENT\_ID} & 2.005 & 97.02 & \textbf{98.26} \\
+\texttt{SYMPTOM\_AND\_DISEASE} & 1.136 & 79.52 & \textbf{89.56} \\
+\texttt{TRANSPORTATION} & 193 & 89.89 & \textbf{98.45} \\
+\midrule
+\textbf{Macro-F1} & 11.735 & 81.91 & \textbf{94.14} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Hiệu năng F1 (\%) theo từng loại thực thể của hai cấu hình PhoBERT sơ bộ trên tập kiểm thử.}
+\label{tab:ms_per_entity}
+\end{table}
+
+\paragraph{Phân tích sơ bộ theo từng loại thực thể.}
+Bảng~\ref{tab:ms_per_entity} chỉ ra rằng việc mở khóa tinh chỉnh toàn mạng mang lại mức tăng lớn nhất ở các lớp giàu ngữ cảnh và ít mẫu như \texttt{JOB} (từ 43.14\% lên 81.76\%, tăng 38.62 điểm), \texttt{ORGANIZATION} (từ 55.65\% lên 90.65\%, tăng 35.00 điểm) và \texttt{SYMPTOM\_AND\_DISEASE} (từ 79.52\% lên 89.56\%, tăng 10.04 điểm). Dù vậy, \texttt{JOB} (81.76\%) và \texttt{SYMPTOM\_AND\_DISEASE} (89.56\%) vẫn là hai lớp thách thức nhất cần ưu tiên phân tích lỗi sâu ở giai đoạn tiếp theo.
+
+\section{Khó khăn gặp phải và Giải pháp}
+\label{sec:challenges}
+
+Trong 3 tuần đầu, nhóm gặp bốn vấn đề kỹ thuật chính và đã xử lý như sau:
+\begin{enumerate}
+    \item Đồng bộ nhãn giữa token gốc và subword: bộ tách từ BPE của PhoBERT tách nhiều token CoNLL thành nhiều subword, dễ gây lệch nhãn khi tính hàm mất mát hoặc ghép vào tầng CRF. Nhóm đã viết module \texttt{token\_alignment.py} trích xuất chỉ số subword đầu tiên (\texttt{first\_subword\_idx}) kết hợp \texttt{torch.gather} và gán \texttt{IGNORE\_INDEX=-100} cho các subword phụ, đảm bảo đầu ra khớp chính xác độ dài chuỗi từ gốc.
+    \item Rò rỉ padding trong Char-CNN và lỗi chuyển tiếp BIO: ở phiên bản cài đặt đầu, phép max-pooling trên vị trí đệm ký tự có thể lấy nhầm giá trị bias dương; đồng thời giải mã độc lập từng token đôi khi sinh nhãn \texttt{I-} không có \texttt{B-} đi trước. Nhóm khắc phục bằng cách gán mặt nạ $-10^9$ lên vị trí đệm ký tự trước max-pooling và bổ sung tùy chọn ràng buộc BIO ($-10^4$) trong ma trận chuyển tiếp CRF.
+    \item Suy giảm hiệu năng trên OOV và lớp hiếm: BiLSTM-CRF tụt mạnh trên nhóm thực thể OOV (80.03\%) do phụ thuộc từ điển tập huấn luyện. Nhóm dự kiến khảo sát thêm vai trò của dropout, Char-BiLSTM và cấp độ âm tiết (giúp giảm tỷ lệ OOV từ 11.84\% xuống 7.35\%) ở Tuần 4.
+    \item Giới hạn bộ nhớ GPU khi huấn luyện Transformer: để huấn luyện ổn định PhoBERT và chuẩn bị chạy XLM-RoBERTa (277.47M tham số) \citep{conneau-etal-2020-unsupervised}, nhóm chuyển các lượt chạy Transformer sang GPU Kaggle T4 kết hợp tích lũy gradient (batch $16\times 2$) và đồng bộ toàn bộ chỉ số lên Weights \& Biases.
+\end{enumerate}
+
+\section{Kế hoạch 3 tuần còn lại (Tuần 4--6)}
+\label{sec:next_steps}
+
+Bảng~\ref{tab:ms_plan} chi tiết hóa kế hoạch thực hiện trong nửa sau của đồ án theo đúng phân công 3 thành viên:
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{clp{4.2cm}}
+\toprule
+\textbf{Tuần} & \textbf{Phụ trách} & \textbf{Hạng mục công việc cụ thể} \\
+\midrule
+\multirow{3}{*}{4}
+  & Minh Huy & Chạy ablation BiLSTM-CRF: \texttt{no\_char}, \texttt{no\_crf}, \texttt{char\_bilstm}, \texttt{dropout=0.5}, mức \texttt{syllable}. \\
+  & Công Anh & Gắn tầng CRF cho PhoBERT, tìm kiếm siêu tham số (\texttt{lr}, \texttt{dropout}); huấn luyện XLM-R mức từ và âm tiết (Linear và CRF). \\
+  & Hoàng Công & Hoàn thiện prompt zero-shot/few-shot và bộ ánh xạ JSON sang IOB2, chạy thử 200 câu. \\
+\midrule
+\multirow{3}{*}{5}
+  & Hoàng Công & Chạy đánh giá LLM (zero-shot và few-shot) trên đủ 3.000 câu kiểm thử; viết script phân tích lỗi cấp độ thực thể. \\
+  & Minh Huy và Công Anh & Tổng hợp bảng đối chiếu tự động 3 nhánh, sinh biểu đồ so sánh F1, OOV và lỗi thực thể. \\
+  & Cả nhóm & Hoàn thiện bản nháp báo cáo cuối. \\
+\midrule
+\multirow{2}{*}{6}
+  & Hoàng Công & Xây dựng Web Demo Streamlit so sánh song song 3 trường phái trên cùng câu đầu vào. \\
+  & Cả nhóm & Chốt báo cáo ACL 8 trang, làm slide thuyết trình (10--12 phút) và kiểm tra khả năng tái tạo repo. \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Kế hoạch triển khai chi tiết và phân công cho Tuần 4--6.}
+\label{tab:ms_plan}
+\end{table}
+
+\paragraph{Mục tiêu định lượng cho bản cuối.}
+Nhóm đặt mục tiêu vượt mốc 95.8\% Test F1 khi kết hợp PhoBERT với tầng CRF và tinh chỉnh siêu tham số; định lượng rõ mức đóng góp của từng thành phần kiến trúc qua chuỗi thí nghiệm ablation có kiểm soát; và so sánh trực diện ưu nhược điểm giữa mô hình đơn ngữ và đa ngữ, mức từ và mức âm tiết, cũng như giữa mô hình tinh chỉnh với LLM trên cả độ chính xác lẫn độ trễ suy luận.
+
+\bibliography{custom}
+
+\end{document}

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import matplotlib.pyplot as plt
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 import numpy as np
 
 
@@ -209,8 +210,100 @@ def plot_span_errors() -> None:
     plt.close(fig)
 
 
+def _draw_box(ax, cx: float, cy: float, w: float, h: float, text: str, fc: str, ec: str, tc: str = "#111827", fs: float = 8.4) -> None:
+    box = FancyBboxPatch(
+        (cx - w / 2, cy - h / 2),
+        w,
+        h,
+        boxstyle="round,pad=0.015,rounding_size=0.02",
+        facecolor=fc,
+        edgecolor=ec,
+        linewidth=1.2,
+        zorder=3,
+    )
+    ax.add_patch(box)
+    ax.text(cx, cy, text, ha="center", va="center", fontsize=fs, color=tc, zorder=4)
+
+
+def _draw_arrow(ax, x1: float, y1: float, x2: float, y2: float) -> None:
+    arr = FancyArrowPatch(
+        (x1, y1),
+        (x2, y2),
+        arrowstyle="-|>,head_length=5,head_width=3",
+        color="#475569",
+        linewidth=1.1,
+        zorder=2,
+    )
+    ax.add_patch(arr)
+
+
+def plot_architecture() -> None:
+    fig, ax = plt.subplots(figsize=(11.6, 4.6))
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+
+    # Left panel background: BiLSTM-CRF
+    left_panel = FancyBboxPatch(
+        (0.015, 0.03), 0.46, 0.92,
+        boxstyle="round,pad=0.01,rounding_size=0.02",
+        facecolor="#f8fafc", edgecolor="#cbd5e1", linewidth=1.0, zorder=1
+    )
+    ax.add_patch(left_panel)
+    ax.text(0.245, 0.915, "Nhánh 1: BiLSTM-CRF (tự cài đặt từ đầu)", ha="center", va="center", fontsize=10, color="#1e3a8a")
+
+    # Right panel background: TransformerNER
+    right_panel = FancyBboxPatch(
+        (0.515, 0.03), 0.47, 0.92,
+        boxstyle="round,pad=0.01,rounding_size=0.02",
+        facecolor="#f8fafc", edgecolor="#cbd5e1", linewidth=1.0, zorder=1
+    )
+    ax.add_patch(right_panel)
+    ax.text(0.75, 0.915, "Nhánh 2: TransformerNER (PhoBERT / XLM-R)", ha="center", va="center", fontsize=10, color="#065f46")
+
+    # Left panel nodes
+    _draw_box(ax, 0.135, 0.80, 0.19, 0.095, "Từ đầu vào [B, T]\n(Word Dropout 0.05)", "#e0f2fe", "#0284c7", fs=8.0)
+    _draw_box(ax, 0.355, 0.80, 0.19, 0.095, "Ký tự [B, T, L]\n(L <= 40)", "#e0f2fe", "#0284c7", fs=8.0)
+
+    _draw_box(ax, 0.135, 0.64, 0.19, 0.095, "Word Embedding\n[B, T, 300]", "#dbeafe", "#2563eb", fs=8.0)
+    _draw_box(ax, 0.355, 0.64, 0.19, 0.095, "Char-CNN / BiLSTM\n[B, T, 50]", "#dbeafe", "#2563eb", fs=8.0)
+
+    _draw_box(ax, 0.245, 0.48, 0.36, 0.085, "Ghép vector + Dropout(0.33) -> [B, T, 350]", "#eef2ff", "#4f46e5", fs=8.2)
+    _draw_box(ax, 0.245, 0.34, 0.36, 0.085, "BiLSTM 2 lớp (256/chiều) -> [B, T, 512]", "#e0e7ff", "#4338ca", fs=8.2)
+    _draw_box(ax, 0.245, 0.205, 0.36, 0.075, "Linear(512, 20) -> Điểm phát xạ P", "#f3e8ff", "#7e22ce", fs=8.2)
+    _draw_box(ax, 0.245, 0.085, 0.40, 0.085, "Linear-Chain CRF (Forward / Viterbi / BIO)", "#fef3c7", "#d97706", fs=8.2)
+
+    _draw_arrow(ax, 0.135, 0.752, 0.135, 0.688)
+    _draw_arrow(ax, 0.355, 0.752, 0.355, 0.688)
+    _draw_arrow(ax, 0.135, 0.592, 0.19, 0.523)
+    _draw_arrow(ax, 0.355, 0.592, 0.30, 0.523)
+    _draw_arrow(ax, 0.245, 0.437, 0.245, 0.383)
+    _draw_arrow(ax, 0.245, 0.297, 0.245, 0.243)
+    _draw_arrow(ax, 0.245, 0.167, 0.245, 0.128)
+
+    # Right panel nodes
+    _draw_box(ax, 0.75, 0.80, 0.39, 0.095, "Tách subword (BPE / SentencePiece)\ninput_ids [B, S <= 256]", "#d1fae5", "#059669", fs=8.0)
+    _draw_box(ax, 0.75, 0.64, 0.39, 0.095, "Backbone PhoBERT-v2 / XLM-R-base\nlast_hidden [B, S, 768]", "#a7f3d0", "#047857", fs=8.0)
+    _draw_box(ax, 0.75, 0.48, 0.39, 0.085, "Dropout(0.1) + Linear(768, 21) -> [B, S, 21]", "#ccfbf1", "#0d9488", fs=8.2)
+    _draw_box(ax, 0.75, 0.335, 0.39, 0.09, "First-Subword Gather (torch.gather)\nword_emissions [B, W, 21]", "#e0f2fe", "#0284c7", fs=8.0)
+
+    _draw_box(ax, 0.635, 0.125, 0.20, 0.125, "Nhánh Linear\nCross-Entropy\n(argmax)", "#fef3c7", "#d97706", fs=8.0)
+    _draw_box(ax, 0.865, 0.125, 0.20, 0.125, "Nhánh CRF\nViterbi + ràng buộc\nchuyển tiếp IOB2", "#fde68a", "#b45309", fs=8.0)
+
+    _draw_arrow(ax, 0.75, 0.752, 0.75, 0.688)
+    _draw_arrow(ax, 0.75, 0.592, 0.75, 0.523)
+    _draw_arrow(ax, 0.75, 0.437, 0.75, 0.380)
+    _draw_arrow(ax, 0.69, 0.290, 0.635, 0.188)
+    _draw_arrow(ax, 0.81, 0.290, 0.865, 0.188)
+
+    plt.tight_layout()
+    fig.savefig(OUT_DIR / "fig_architecture.png", dpi=300)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
+    plot_architecture()
     plot_overall_f1_oov()
     plot_per_entity_f1()
     plot_span_errors()
-    print(f"Generated 3 figures in {OUT_DIR}")
+    print(f"Generated 4 figures in {OUT_DIR}")

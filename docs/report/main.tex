@@ -70,7 +70,14 @@ Tại Việt Nam, PhoBERT \citep{nguyen-nguyen-2020-phobert} là mô hình đơn
 Để đảm bảo tính công bằng giữa ba nhánh, toàn bộ mô hình sử dụng chung dữ liệu đầu ra từ \texttt{scripts/download\_data.py} và \texttt{src/data\_loader/conll\_dataset.py} ở cả hai cấp độ từ (nối âm tiết bằng dấu gạch dưới) và âm tiết: chuẩn hóa Unicode về dạng dựng sẵn NFC; chuyển đổi sơ đồ IOB1 sang IOB2 bảo đảm không có chuyển tiếp vi phạm trên cả ba tập dữ liệu; định dạng CoNLL hai cột phân cách bằng Tab; và xây dựng từ điển từ, ký tự và nhãn duy nhất trên tập huấn luyện để tránh rò rỉ dữ liệu. Về mặt lý thuyết, 10 loại thực thể tạo thành 21 nhãn IOB2 tính cả nhãn \texttt{O}; do nhãn \texttt{I-GENDER} không xuất hiện trong tập dữ liệu nên từ điển nhãn thực tế khi huấn luyện từ đầu của BiLSTM-CRF gồm 20 nhãn, trong khi kiến trúc \texttt{TransformerNER} giữ không gian đầu ra chuẩn 21 nhãn.
 
 \subsection{BiLSTM-CRF tự cài đặt từ đầu}
-Kiến trúc \texttt{BiLSTMCRF} (\texttt{src/models/bilstm\_crf/}) gồm 4.244.814 tham số (khoảng 4.24M). Mỗi từ $w_t$ được biểu diễn bằng vector nhúng từ $e^{\text{word}}_t \in \mathbb{R}^{300}$ khởi tạo ngẫu nhiên đồng đều $\mathcal{U}(-\sqrt{3/d}, +\sqrt{3/d})$, kết hợp Word Dropout ($p=0.05$) thay thế ngẫu nhiên token bằng \texttt{<UNK>}, ghép với vector ký tự $e^{\text{char}}_t \in \mathbb{R}^{50}$ trích xuất từ Char-CNN (nhúng ký tự 30 chiều, 50 bộ lọc cửa sổ $k=3$, dropout $0.5$). Để tránh rò rỉ giá trị bias tại các vị trí đệm, cài đặt gán giá trị $-10^9$ lên vị trí đệm trước phép max-pooling theo chiều ký tự. Chuỗi vector $x_t \in \mathbb{R}^{350}$ qua lớp Dropout và tầng BiLSTM 2 lớp (kích thước ẩn 256 mỗi chiều, tổng 512) được chiếu tuyến tính sang ma trận điểm phát xạ $P \in \mathbb{R}^{T \times K}$.
+Kiến trúc \texttt{BiLSTMCRF} (\texttt{src/models/bilstm\_crf/}, Hình~\ref{fig:architecture} trái) gồm 4.244.814 tham số (khoảng 4.24M). Mỗi từ $w_t$ được biểu diễn bằng vector nhúng từ $e^{\text{word}}_t \in \mathbb{R}^{300}$ khởi tạo ngẫu nhiên đồng đều $\mathcal{U}(-\sqrt{3/d}, +\sqrt{3/d})$, kết hợp Word Dropout ($p=0.05$) thay thế ngẫu nhiên token bằng \texttt{<UNK>}, ghép với vector ký tự $e^{\text{char}}_t \in \mathbb{R}^{50}$ trích xuất từ Char-CNN (nhúng ký tự 30 chiều, 50 bộ lọc cửa sổ $k=3$, dropout $0.5$). Để tránh rò rỉ giá trị bias tại các vị trí đệm, cài đặt gán giá trị $-10^9$ lên vị trí đệm trước phép max-pooling theo chiều ký tự. Chuỗi vector $x_t \in \mathbb{R}^{350}$ qua lớp Dropout và tầng BiLSTM 2 lớp (kích thước ẩn 256 mỗi chiều, tổng 512) được chiếu tuyến tính sang ma trận điểm phát xạ $P \in \mathbb{R}^{T \times K}$.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig_architecture.png}
+\caption{Sơ đồ kiến trúc tổng quan của hai nhánh học sâu: BiLSTM-CRF tự cài đặt (trái) và TransformerNER với cơ chế đồng bộ subword đầu tiên (phải).}
+\label{fig:architecture}
+\end{figure*}
 
 Tầng Linear-Chain CRF tự cài đặt học ma trận chuyển tiếp $A \in \mathbb{R}^{K \times K}$ cùng hai vector biên $A_{\text{start}}, A_{\text{end}}$ và tính điểm cho chuỗi nhãn $y$:
 \begin{equation}
@@ -79,7 +86,7 @@ Tầng Linear-Chain CRF tự cài đặt học ma trận chuyển tiếp $A \in 
 Hàm phân hoạch $\log Z(X)$ được tính chính xác bằng thuật toán Forward trong không gian Log-Sum-Exp có che mặt nạ đệm, tối thiểu hóa hàm mất mát $\mathcal{L}_{\text{CRF}} = \log Z(X) - s(X, y^*)$, và giải mã bằng thuật toán Viterbi. Hệ thống hỗ trợ tùy chọn \texttt{constrain\_bio=True} áp mức phạt $-10^4$ lên chuyển tiếp vi phạm IOB2 cùng biến thể Char-BiLSTM cho thí nghiệm ablation. Bộ 27 kiểm thử đơn vị (bao gồm đối chiếu Forward và Viterbi với vét cạn $K^T$ đạt sai số nhỏ hơn $10^{-4}$) đạt 100\%.
 
 \subsection{Mô hình ngôn ngữ tiền huấn luyện}
-Nhóm xây dựng lớp \texttt{TransformerNER} (\texttt{src/models/pretrained/transformer\_ner.py}) cho hai mô hình tiền huấn luyện là PhoBERT (\texttt{vinai/phobert-base-v2}, tách từ BPE) và XLM-RoBERTa (\texttt{xlm-roberta-base}, tách từ SentencePiece). Khi một token CoNLL gốc bị tách thành nhiều subword, module \texttt{token\_alignment.py} lưu chỉ số của subword đầu tiên vào \texttt{first\_subword\_idx} và gán \texttt{IGNORE\_INDEX=-100} cho các subword phụ còn lại. Tại tầng đầu ra của backbone, biểu diễn phát xạ cấp độ từ được trích xuất bằng phép \texttt{torch.gather}:
+Nhóm xây dựng lớp \texttt{TransformerNER} (\texttt{src/models/pretrained/transformer\_ner.py}, Hình~\ref{fig:architecture} phải) cho hai mô hình tiền huấn luyện là PhoBERT (\texttt{vinai/phobert-base-v2}, tách từ BPE) và XLM-RoBERTa (\texttt{xlm-roberta-base}, tách từ SentencePiece). Khi một token CoNLL gốc bị tách thành nhiều subword, module \texttt{token\_alignment.py} lưu chỉ số của subword đầu tiên vào \texttt{first\_subword\_idx} và gán \texttt{IGNORE\_INDEX=-100} cho các subword phụ còn lại. Tại tầng đầu ra của backbone, biểu diễn phát xạ cấp độ từ được trích xuất bằng phép \texttt{torch.gather}:
 \begin{equation}
 \begin{aligned}
     E_{\text{word}} = \text{gather}\big(&L_{\text{sub}},\, \text{dim}=1, \\
@@ -119,12 +126,12 @@ Test & 3.000 & 85.678 & 108.354 & 11.735 & 11.84\% / 7.35\% \\
 \label{tab:dataset_stats}
 \end{table}
 
-\paragraph{Siêu tham số và quy chuẩn đo.}
+\paragraph{Siêu tham số, phần cứng và quy chuẩn đo.}
 Tất cả các mô hình huấn luyện cố định hạt giống ngẫu nhiên \texttt{seed=42}, ghi nhận đồng bộ 25 lượt chạy trên Weights \& Biases và đánh giá theo chuẩn Strict IOB2 của \texttt{seqeval}:
 \begin{itemize}
-    \item BiLSTM-CRF: kích thước lô 32, bộ tối ưu Adam với tốc độ học $10^{-3}$, cắt gradient 5.0, tối đa 50 epoch, dừng sớm với patience 7.
-    \item PhoBERT và XLM-RoBERTa: kích thước lô 16 kèm tích lũy gradient 2 bước (tương đương 32), độ dài tối đa 256 subword, AdamW (tốc độ học backbone $\in \{2,3,5\}\times 10^{-5}$, head $10^{-3}$, weight decay $0.01$, khởi động tuyến tính 10\%), tối đa 15 epoch, dừng sớm với patience 4.
-    \item LLM: Gemini 3.5 Flash Lite, đánh giá toàn bộ 3.000 câu kiểm thử ở cả hai chế độ zero-shot và few-shot với kích thước lô 10.
+    \item BiLSTM-CRF (GPU NVIDIA RTX 4060 Laptop): kích thước lô 32, bộ tối ưu Adam với tốc độ học $10^{-3}$, cắt gradient 5.0, tối đa 50 epoch, dừng sớm với patience 7.
+    \item PhoBERT và XLM-RoBERTa (GPU Kaggle T4): kích thước lô 16 kèm tích lũy gradient 2 bước (tương đương 32), độ dài tối đa 256 subword, AdamW (tốc độ học backbone $\in \{2,3,5\}\times 10^{-5}$, head $10^{-3}$, weight decay $0.01$, khởi động tuyến tính 10\%), tối đa 15 epoch, dừng sớm với patience 4.
+    \item LLM (Gemini API): Gemini 3.5 Flash Lite, đánh giá toàn bộ 3.000 câu kiểm thử ở cả hai chế độ zero-shot và few-shot với kích thước lô 10.
 \end{itemize}
 
 \subsection{Kết quả so sánh tổng quan}
@@ -249,12 +256,12 @@ Bảng~\ref{tab:span_errors} và Hình~\ref{fig:span_errors} phân rã toàn b�
 \toprule
 \textbf{Loại lỗi (trên 11.735 thực thể chuẩn)} & \textbf{PhoBERT-CRF (best)} & \textbf{XLM-R-CRF (Syl.)} & \textbf{BiLSTM-CRF (best)} & \textbf{LLM Few-shot} & \textbf{LLM Zero-shot} \\
 \midrule
-Khớp hoàn toàn (Exact Match) & \textbf{11.265} & 11.222 & 10.820 & 10.570 & 10.432 \\
-Lệch biên (Boundary Error) & \textbf{192} & 211 & 327 & 423 & 437 \\
-Sai nhãn (Type Error) & \textbf{78} & 81 & 111 & 136 & 154 \\
+Khớp hoàn toàn & \textbf{11.265} & 11.222 & 10.820 & 10.570 & 10.432 \\
+Lệch biên & \textbf{192} & 211 & 327 & 423 & 437 \\
+Sai nhãn & \textbf{78} & 81 & 111 & 136 & 154 \\
 Lệch biên và sai nhãn & 18 & \textbf{17} & 41 & 56 & 65 \\
-Bỏ sót thực thể (False Negative) & \textbf{182} & 204 & 436 & 550 & 647 \\
-Đoán thừa (False Positive) & \textbf{197} & 234 & 329 & 686 & 644 \\
+Bỏ sót thực thể & \textbf{182} & 204 & 436 & 550 & 647 \\
+Đoán thừa & \textbf{197} & 234 & 329 & 686 & 644 \\
 \midrule
 \textbf{Tổng số sự kiện lỗi} & \textbf{667} & 747 & 1.244 & 1.851 & 1.947 \\
 \bottomrule
@@ -277,24 +284,25 @@ Hai phát hiện đáng chú ý từ bảng phân tích lỗi:
     \item LLM dù có OOV F1 tốt hơn BiLSTM-CRF nhưng lại bị kéo giảm điểm tổng do hai nguồn lỗi lớn nhất là đoán thừa thực thể (686 lỗi ở few-shot và 644 ở zero-shot, cao gấp hơn 3 lần PhoBERT) và lệch biên (423 và 437 lỗi). Bổ sung ví dụ few-shot giúp LLM giảm 97 lỗi bỏ sót (từ 647 xuống 550), cải thiện rõ \texttt{ORGANIZATION} (từ 74.69\% lên 77.31\%) và \texttt{LOCATION} (từ 86.98\% lên 89.18\%), đồng thời giảm thời gian trễ trung bình gần một nửa (415.65 ms so với 803.51 ms).
 \end{enumerate}
 
-\subsection{Phân tích lỗi định tính}
-Bảng~\ref{tab:qualitative} minh họa ba mẫu lỗi thực tế trích từ tập dự đoán kiểm thử của LLM: lỗi cắt ngắn ranh giới cụm mô tả bệnh lý dài, lỗi nhầm lẫn ngữ nghĩa giữa tổ chức và địa điểm đối với tên bệnh viện, và lỗi đoán thừa với danh từ nghề nghiệp chung chung không gắn quy ước gán nhãn.
+\subsection{Ví dụ đầu ra tốt và phân tích lỗi định tính}
+Bảng~\ref{tab:qualitative} minh họa một ví dụ đầu ra tốt cùng ba mẫu lỗi điển hình trên tập kiểm thử PhoNER\_COVID19: nhận diện chính xác đồng thời nhiều loại thực thể khác nhau trong câu dịch tễ, lỗi cắt ngắn ranh giới cụm mô tả bệnh lý dài, lỗi nhầm lẫn ngữ nghĩa giữa tổ chức và địa điểm đối với tên bệnh viện, và lỗi đoán thừa với danh từ nghề nghiệp chung chung không gắn quy ước gán nhãn.
 
 \begin{table*}[t]
 \centering
 \scriptsize
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{p{2.0cm}p{5.8cm}p{3.4cm}p{3.4cm}}
+\begin{tabular}{p{2.2cm}p{5.6cm}p{3.4cm}p{3.4cm}}
 \toprule
-\textbf{Loại lỗi} & \textbf{Đoạn trích câu kiểm thử (mức từ)} & \textbf{Nhãn chuẩn (Gold)} & \textbf{Dự đoán LLM} \\
+\textbf{Trường hợp} & \textbf{Đoạn trích câu kiểm thử (mức từ)} & \textbf{Nhãn chuẩn (Gold)} & \textbf{Dự đoán hệ thống} \\
 \midrule
-Lệch biên (cắt ngắn) & ``...bệnh\_nhân viêm phổi nặng trên 10 năm , tràn khí màng phổi đã dẫn\_lưu .'' & \texttt{tràn khí màng phổi đã dẫn\_lưu} (\texttt{SYMPTOM}) & \texttt{tràn khí màng phổi} (\texttt{SYMPTOM}) \\
-Sai nhãn (\texttt{ORG} vs \texttt{LOC}) & ``...được chuyển sang Khoa\_Y học Nhiệt\_đới của Bệnh\_viện Đà\_Nẵng lúc 23h30...'' & \texttt{Bệnh\_viện Đà\_Nẵng} (\texttt{ORGANIZATION}) & \texttt{Bệnh\_viện Đà\_Nẵng} (\texttt{LOCATION}) \\
-Đoán thừa (bắt thừa) & ``...Bệnh\_nhân này là công\_nhân làm\_việc ở Công\_ty Samsung tại huyện Yên\_Phong...'' & \texttt{công\_nhân} (\texttt{O}), \texttt{Công\_ty Samsung} (\texttt{ORG}) & \texttt{công\_nhân} (\texttt{JOB}), \texttt{Công\_ty Samsung} (\texttt{ORG}) \\
+Đầu ra tốt (khớp đủ) & ``Bệnh\_nhân 91 đang điều\_trị tại Bệnh\_viện Chợ\_Rẫy ở TP.HCM từ ngày 18/03/2020 .'' & \texttt{91} (\texttt{PATIENT\_ID}), \texttt{Bệnh\_viện Chợ\_Rẫy} (\texttt{LOC}), \texttt{TP.HCM} (\texttt{LOC}), \texttt{18/03/2020} (\texttt{DATE}) & Khớp hoàn toàn cả 4 thực thể ở PhoBERT-CRF và BiLSTM-CRF \\
+Lệch biên (cắt ngắn) & ``...bệnh\_nhân viêm phổi nặng trên 10 năm , tràn khí màng phổi đã dẫn\_lưu .'' & \texttt{tràn khí màng phổi đã dẫn\_lưu} (\texttt{SYMPTOM}) & LLM: \texttt{tràn khí màng phổi} (\texttt{SYMPTOM}) \\
+Sai nhãn (\texttt{ORG} vs \texttt{LOC}) & ``...được chuyển sang Khoa\_Y học Nhiệt\_đới của Bệnh\_viện Đà\_Nẵng lúc 23h30...'' & \texttt{Bệnh\_viện Đà\_Nẵng} (\texttt{ORGANIZATION}) & LLM: \texttt{Bệnh\_viện Đà\_Nẵng} (\texttt{LOCATION}) \\
+Đoán thừa (bắt thừa) & ``...Bệnh\_nhân này là công\_nhân làm\_việc ở Công\_ty Samsung tại huyện Yên\_Phong...'' & \texttt{công\_nhân} (\texttt{O}), \texttt{Công\_ty Samsung} (\texttt{ORG}) & LLM: \texttt{công\_nhân} (\texttt{JOB}), \texttt{Công\_ty Samsung} (\texttt{ORG}) \\
 \bottomrule
 \end{tabular}%
 }
-\caption{Ví dụ định tính các lỗi điển hình của LLM trên tập kiểm thử PhoNER\_COVID19.}
+\caption{Ví dụ đầu ra tốt và các lỗi điển hình trên tập kiểm thử PhoNER\_COVID19.}
 \label{tab:qualitative}
 \end{table*}
 
@@ -316,9 +324,9 @@ Nhóm đã cài đặt, huấn luyện và đối chiếu toàn diện ba hướ
 
 \section*{Đóng góp của thành viên và Khai báo công cụ AI}
 \begin{itemize}
-    \item Nguyễn Minh Huy (24022356): xây dựng pipeline chuẩn hóa dữ liệu CoNLL và phân tích dữ liệu; tự cài đặt hoàn chỉnh kiến trúc BiLSTM-CRF (Char-CNN, Char-BiLSTM, CRF Forward và Viterbi), 27 kiểm thử đơn vị và thực hiện 9 cấu hình thí nghiệm trên Weights \& Biases.
-    \item Nguyễn Công Anh (24022254): xây dựng mô hình \texttt{TransformerNER} (đồng bộ nhãn subword đầu tiên, Linear và CRF, tối ưu hóa phân tầng), chuẩn hóa hạ tầng đánh giá chung \texttt{seqeval} và phân tách OOV, 8 kiểm thử đơn vị và thực hiện các cấu hình thực nghiệm PhoBERT, XLM-RoBERTa trên Weights \& Biases.
-    \item Nguyễn Hoàng Công (24022272): thiết kế prompt và parser cho nhánh LLM, chạy thực nghiệm đánh giá cả hai chế độ zero-shot và few-shot trên toàn bộ 3.000 câu kiểm thử, phân tích lỗi thực thể, xây dựng Web Demo Streamlit và tổng hợp báo cáo ACL.
+    \item Nguyễn Minh Huy (24022356, đóng góp 33\%): xây dựng pipeline chuẩn hóa dữ liệu CoNLL và phân tích dữ liệu; tự cài đặt hoàn chỉnh kiến trúc BiLSTM-CRF (Char-CNN, Char-BiLSTM, CRF Forward và Viterbi), 27 kiểm thử đơn vị và thực hiện 9 cấu hình thí nghiệm trên Weights \& Biases.
+    \item Nguyễn Công Anh (24022254, đóng góp 34\%): xây dựng mô hình \texttt{TransformerNER} (đồng bộ nhãn subword đầu tiên, Linear và CRF, tối ưu hóa phân tầng), chuẩn hóa hạ tầng đánh giá chung \texttt{seqeval} và phân tách OOV, 8 kiểm thử đơn vị và thực hiện các cấu hình thực nghiệm PhoBERT, XLM-RoBERTa trên Weights \& Biases.
+    \item Nguyễn Hoàng Công (24022272, đóng góp 33\%): thiết kế prompt và parser cho nhánh LLM, chạy thực nghiệm đánh giá cả hai chế độ zero-shot và few-shot trên toàn bộ 3.000 câu kiểm thử, phân tích lỗi thực thể, xây dựng Web Demo Streamlit và tổng hợp báo cáo ACL.
     \item Khai báo công cụ AI: nhóm sử dụng công cụ AI hỗ trợ viết script trực quan hóa biểu đồ, gỡ lỗi phụ trợ và định dạng khung báo cáo LaTeX theo chuẩn ACL; toàn bộ kiến trúc cốt lõi, mã nguồn kiểm thử, siêu tham số và kết quả thực nghiệm đều do các thành viên trực tiếp triển khai, vận hành và kiểm chứng.
 \end{itemize}
 
