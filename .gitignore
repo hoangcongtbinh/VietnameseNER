@@ -236,7 +236,13 @@ checkpoints/*
 # Outputs & Logs
 outputs/*
 !outputs/.gitkeep
+!outputs/dataset_stats.json
+!outputs/llm_predictions_gemini35_flash_lite_fewshot_full.json
+!outputs/llm_predictions_gemini35_flash_lite_fewshot_full_sentences.json
+!outputs/llm_predictions_gemini35_flash_lite_zeroshot_full.json
+!outputs/llm_predictions_gemini35_flash_lite_zeroshot_full_sentences.json
 logs/
 wandb/
 runs/
 *.log
+docs/report/Báo_cáo_Dự_án_nhóm_Học_sâu.pdf
