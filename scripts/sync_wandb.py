@@ -36,6 +36,23 @@ COMPARISON_KEYS = (
 )
 
 
+def normalize_run_name(name: str) -> str:
+    """Normalize separators so equivalent W&B run names are treated as duplicates."""
+    return name.strip().casefold().replace("-", "_").replace(" ", "_")
+
+
+def get_existing_run_names(project: str, entity: Optional[str]) -> set:
+    """Fetch run names from W&B before syncing to avoid creating duplicate runs."""
+    import wandb
+
+    api = wandb.Api()
+    resolved_entity = entity or getattr(api, "default_entity", None)
+    if not resolved_entity:
+        raise RuntimeError("Could not determine the W&B entity; pass --entity explicitly.")
+    runs = api.runs(f"{resolved_entity}/{project}")
+    return {normalize_run_name(run.name) for run in runs}
+
+
 def extract_canonical_summary(payload: Dict[str, Any]) -> Dict[str, float]:
     """Chuẩn hóa tên metric về bộ key thống nhất trên W&B."""
     summary: Dict[str, float] = {}
@@ -50,17 +67,24 @@ def sync_checkpoint_run(
     project: str,
     entity: Optional[str],
     dry_run: bool,
+    existing_names: set,
 ) -> str:
     """Đẩy toàn bộ history theo epoch và summary của một checkpoint metrics.json lên W&B."""
+    run_name = metrics_path.parent.name
+    normalized_name = normalize_run_name(run_name)
+    if normalized_name in existing_names:
+        print(f"[SKIP] W&B run '{run_name}' already exists.")
+        return run_name
+
     with open(metrics_path, "r", encoding="utf-8") as f:
         payload: Dict[str, Any] = json.load(f)
 
-    run_name = metrics_path.parent.name
     history: List[Dict[str, Any]] = payload.get("history", [])
     summary = extract_canonical_summary(payload)
 
     if dry_run:
         print(f"[DRY-RUN] Checkpoint run '{run_name}': {len(history)} epochs, summary={summary}")
+        existing_names.add(normalized_name)
         return run_name
 
     import wandb
@@ -78,13 +102,14 @@ def sync_checkpoint_run(
     for k, v in summary.items():
         run.summary[k] = v
     run.finish()
-    print(f"[OK] Đã đẩy checkpoint '{run_name}' ({len(history)} epochs) lên W&B.")
+    existing_names.add(normalized_name)
+    print(f"[OK] Uploaded checkpoint '{run_name}' ({len(history)} epochs) to W&B.")
     return run_name
 
 
 def sync_comparison_metrics(
     comparison_path: Path,
-    synced_names: set,
+    existing_names: set,
     project: str,
     entity: Optional[str],
     dry_run: bool,
@@ -99,11 +124,14 @@ def sync_comparison_metrics(
     for entry in entries:
         model_name = str(entry.get("model", "unknown"))
         metrics = {k: float(entry[k]) for k in COMPARISON_KEYS if k in entry and entry[k] is not None}
-        if model_name in synced_names:
+        normalized_name = normalize_run_name(model_name)
+        if normalized_name in existing_names:
+            print(f"[SKIP] W&B run '{model_name}' already exists.")
             continue
 
         if dry_run:
             print(f"[DRY-RUN] Comparison run '{model_name}': metrics={metrics}")
+            existing_names.add(normalized_name)
             continue
 
         import wandb
@@ -120,10 +148,16 @@ def sync_comparison_metrics(
         for k, v in metrics.items():
             run.summary[k] = v
         run.finish()
-        print(f"[OK] Đã đẩy kết quả '{model_name}' lên W&B.")
+        existing_names.add(normalized_name)
+        print(f"[OK] Uploaded comparison run '{model_name}' to W&B.")
 
     if dry_run:
-        print(f"[DRY-RUN] Comparison table: {len(entries)} models từ {comparison_path.name}")
+        print(f"[DRY-RUN] Comparison table: {len(entries)} models from {comparison_path.name}")
+        return
+
+    table_name = normalize_run_name("comparison-summary")
+    if table_name in existing_names:
+        print("[SKIP] W&B run 'comparison-summary' already exists.")
         return
 
     import wandb
@@ -139,11 +173,12 @@ def sync_comparison_metrics(
     rows = [[entry.get("model", "")] + [entry.get(k) for k in COMPARISON_KEYS] for entry in entries]
     run.log({"comparison_table": wandb.Table(columns=columns, data=rows)})
     run.finish()
-    print(f"[OK] Đã đẩy bảng so sánh ({len(entries)} models) lên W&B.")
+    existing_names.add(table_name)
+    print(f"[OK] Uploaded comparison table ({len(entries)} models) to W&B.")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Đồng bộ log đã lưu sẵn lên Weights & Biases")
+    parser = argparse.ArgumentParser(description="Sync saved metrics to Weights & Biases without duplicating runs.")
     parser.add_argument("--project", default="vietnamese-ner", help="Tên project W&B")
     parser.add_argument("--entity", default=None, help="Username hoặc Team trên W&B (tùy chọn)")
     parser.add_argument("--include-test-run", action="store_true", help="Bao gồm cả checkpoints/test_run")
@@ -152,20 +187,34 @@ def main() -> None:
     args = parser.parse_args()
 
     ckpt_root = ROOT / "checkpoints"
-    synced_names = set()
+    existing_names = get_existing_run_names(args.project, args.entity)
+    found_metrics = False
     if ckpt_root.exists():
         for metrics_path in sorted(ckpt_root.glob("*/metrics.json")):
             if not args.include_test_run and metrics_path.parent.name == "test_run":
                 continue
-            name = sync_checkpoint_run(metrics_path, args.project, args.entity, args.dry_run)
-            synced_names.add(name)
+            found_metrics = True
+            sync_checkpoint_run(
+                metrics_path,
+                args.project,
+                args.entity,
+                args.dry_run,
+                existing_names,
+            )
 
     comparison_path = ROOT / "outputs" / "comparison_metrics.json"
     if not args.skip_comparison and comparison_path.exists():
-        sync_comparison_metrics(comparison_path, synced_names, args.project, args.entity, args.dry_run)
+        found_metrics = True
+        sync_comparison_metrics(
+            comparison_path,
+            existing_names,
+            args.project,
+            args.entity,
+            args.dry_run,
+        )
 
-    if not synced_names and not comparison_path.exists():
-        print("Không tìm thấy file metrics.json nào để đồng bộ.")
+    if not found_metrics:
+        print("No metrics.json or comparison metrics found to sync.")
 
 
 if __name__ == "__main__":

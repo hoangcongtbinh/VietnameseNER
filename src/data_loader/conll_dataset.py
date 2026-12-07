@@ -194,12 +194,8 @@ def make_collate(pad_word: int = 0, pad_char: int = 0, pad_tag: int = 0):
         mask = torch.arange(T).unsqueeze(0) < lengths.unsqueeze(1) if T > 0 else torch.zeros((B, 0), dtype=torch.bool)
         return {
             "words": words,
-            "chars": chars,
-            "tags": tags,
-            "mask": mask,
-            "lengths": lengths,
+            "chars": chars, 
         }
-
     return collate
 
 

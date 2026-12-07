@@ -164,15 +164,22 @@ def main(
 
         dev_metrics, _, _, _ = evaluate(model, dv_loader, id2tag, device)
         dev_f1 = dev_metrics["f1"]
+        dev_precision = float(dev_metrics["precision"])
+        dev_recall = float(dev_metrics["recall"])
         avg_loss = tot_loss / max(1, len(tr_loader))
         record = {
             "epoch": ep,
             "train_loss": avg_loss,
+            "dev_precision": dev_precision,
+            "dev_recall": dev_recall,
             "dev_f1": dev_f1,
             "dev_macro_f1": float(dev_metrics["macro_f1"]),
         }
         history.append(record)
-        print(f"Epoch {ep:02d} | Train Loss: {avg_loss:.4f} | Dev F1: {dev_f1:.4f}")
+        print(
+            f"Epoch {ep:02d} | Train Loss: {avg_loss:.4f} | "
+            f"Dev P: {dev_precision:.4f} | Dev R: {dev_recall:.4f} | Dev F1: {dev_f1:.4f}"
+        )
         if wb_run is not None:
             wb_run.log(record)
 
@@ -182,22 +189,8 @@ def main(
                 "model": model.state_dict(),
                 "epoch": ep,
                 "train_loss": avg_loss,
-                "dev_f1": dev_f1,
-                "cfg": cfg,
-                "word_vocab": list(wv.itos),
-                "char_vocab": list(cv.itos),
-                "tag_to_id": dict(tag2id),
-                "id_to_tag": {int(k): str(v) for k, v in id2tag.items()},
-            },
-            out / "latest.pt",
-        )
-
-        # Lưu trọng số đầy đủ của epoch cuối cùng/epoch mới nhất
-        torch.save(
-            {
-                "model": model.state_dict(),
-                "epoch": ep,
-                "train_loss": avg_loss,
+                "dev_precision": dev_precision,
+                "dev_recall": dev_recall,
                 "dev_f1": dev_f1,
                 "cfg": cfg,
                 "word_vocab": list(wv.itos),
