@@ -5,7 +5,13 @@ from typing import Any, Callable, Dict, List, Tuple
 import torch
 from seqeval.scheme import Entities, IOB2
 
-from src.data_loader.conll_dataset import NERDataset, Vocab, make_collate, normalize_text
+from src.data_loader.conll_dataset import (
+    NERDataset,
+    Vocab,
+    make_collate,
+    normalize_text,
+    split_vietnamese_sentences,
+)
 from .model import BiLSTMCRF
 
 
@@ -75,10 +81,8 @@ class BiLSTMCRFPredictor:
         self.max_word_len = d_cfg.get("max_word_len", 40)
         self.collate_fn = make_collate()
 
-    def predict(self, text: str) -> List[Tuple[str, str]]:
-        """Nhận vào 1 câu thô, chuẩn hóa, tách từ và dự đoán nhãn NER BIO."""
-        text = normalize_text(text)
-        tokens = self.segmenter(text)
+    def _predict_single(self, sentence: str) -> List[Tuple[str, str]]:
+        tokens = self.segmenter(sentence)
         if not tokens:
             return []
 
@@ -96,6 +100,17 @@ class BiLSTMCRFPredictor:
 
         preds = self.model.predict(batch)[0]
         return [(tok, self.id_to_tag[pred_id]) for tok, pred_id in zip(tokens, preds)]
+
+    def predict(self, text: str) -> List[Tuple[str, str]]:
+        """Nhận vào câu hoặc đoạn văn dài, tự tách câu, tách từ và dự đoán nhãn NER BIO."""
+        sentences = split_vietnamese_sentences(text)
+        if not sentences:
+            return []
+
+        results: List[Tuple[str, str]] = []
+        for sent in sentences:
+            results.extend(self._predict_single(sent))
+        return results
 
     def predict_entities(self, text: str) -> List[Dict[str, Any]]:
         """Dự đoán và gộp các token thành danh sách thực thể span hoàn chỉnh."""

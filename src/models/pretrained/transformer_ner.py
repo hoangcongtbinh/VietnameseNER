@@ -7,7 +7,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from seqeval.scheme import Entities, IOB2
 
-from src.data_loader.conll_dataset import normalize_text
+from src.data_loader.conll_dataset import normalize_text, split_vietnamese_sentences
 from src.data_loader.token_alignment import (
     IGNORE_INDEX,
     align_tokens_and_tags,
@@ -209,28 +209,49 @@ class TransformerNERPredictor:
             pad_tag_id=self.tag_to_id.get("O", 0),
         )
 
+    def _predict_tokens_chunked(self, tokens: List[str]) -> List[Tuple[str, str]]:
+        """Suy luận chuỗi token, tự động chia đoạn nếu vượt quá giới hạn max_seq_len (256 subword)."""
+        results: List[Tuple[str, str]] = []
+        offset = 0
+        total = len(tokens)
+        while offset < total:
+            chunk_tokens = tokens[offset:]
+            item = align_tokens_and_tags(
+                tokens=chunk_tokens,
+                tags=None,
+                tokenizer=self.tokenizer,
+                tag_to_id=self.tag_to_id,
+                max_seq_len=self.max_seq_len,
+                lower_words=self.lower,
+            )
+            word_count = int(item["word_count"])
+            if word_count <= 0:
+                # Fallback an toàn nếu 1 token đơn lẻ dài hơn max_seq_len
+                results.append((chunk_tokens[0], "O"))
+                offset += 1
+                continue
+
+            batch = self.collate_fn([item])
+            batch = {k: v.to(self.device) for k, v in batch.items()}
+            pred_ids = self.model.predict(batch)[0]
+            aligned_tokens = item["tokens"]
+            results.extend((tok, self.id_to_tag[pid]) for tok, pid in zip(aligned_tokens, pred_ids))
+            offset += word_count
+        return results
+
     def predict(self, text: str) -> List[Tuple[str, str]]:
-        text = normalize_text(text)
-        tokens = self.segmenter(text)
-        if not tokens:
+        """Nhận vào câu hoặc đoạn văn dài, tự tách câu và chia chunk nếu vượt quá 256 subword."""
+        sentences = split_vietnamese_sentences(text)
+        if not sentences:
             return []
 
-        item = align_tokens_and_tags(
-            tokens=tokens,
-            tags=None,
-            tokenizer=self.tokenizer,
-            tag_to_id=self.tag_to_id,
-            max_seq_len=self.max_seq_len,
-            lower_words=self.lower,
-        )
-        if item["word_count"] == 0:
-            return []
-
-        batch = self.collate_fn([item])
-        batch = {k: v.to(self.device) for k, v in batch.items()}
-        pred_ids = self.model.predict(batch)[0]
-        aligned_tokens = item["tokens"]
-        return [(tok, self.id_to_tag[pid]) for tok, pid in zip(aligned_tokens, pred_ids)]
+        results: List[Tuple[str, str]] = []
+        for sent in sentences:
+            tokens = self.segmenter(sent)
+            if not tokens:
+                continue
+            results.extend(self._predict_tokens_chunked(tokens))
+        return results
 
     def predict_entities(self, text: str) -> List[Dict[str, Any]]:
         token_tags = self.predict(text)
