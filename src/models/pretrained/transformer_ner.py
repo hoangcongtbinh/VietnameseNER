@@ -45,8 +45,14 @@ class TransformerNER(nn.Module):
             if pretrained:
                 self.backbone = AutoModel.from_pretrained(model_name, add_pooling_layer=False)
             else:
-                config = AutoConfig.from_pretrained(model_name)
-                self.backbone = AutoModel.from_config(config)
+                try:
+                    config = AutoConfig.from_pretrained(model_name, local_files_only=True)
+                except Exception:
+                    config = AutoConfig.from_pretrained(model_name)
+                try:
+                    self.backbone = AutoModel.from_config(config, add_pooling_layer=False)
+                except TypeError:
+                    self.backbone = AutoModel.from_config(config)
 
         if hidden_size is None:
             cfg = getattr(self.backbone, "config", None)
@@ -157,7 +163,12 @@ class TransformerNERPredictor:
         else:
             from transformers import AutoTokenizer
 
-            self.tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=False)
+            try:
+                self.tokenizer = AutoTokenizer.from_pretrained(
+                    model_name, use_fast=False, local_files_only=True
+                )
+            except Exception:
+                self.tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=False)
 
         self.model = TransformerNER(
             num_tags=len(self.tag_to_id),
@@ -169,7 +180,7 @@ class TransformerNERPredictor:
             constrain_bio=m_cfg.get("constrain_bio", False),
             id_to_tag=self.id_to_tag,
             freeze_backbone=m_cfg.get("freeze_backbone", False),
-            pretrained=m_cfg.get("pretrained", True),
+            pretrained=False,
         ).to(self.device)
 
         self.model.load_state_dict(ckpt["model"])

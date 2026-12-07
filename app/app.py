@@ -4,6 +4,7 @@ import html
 import os
 import random
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -16,22 +17,17 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-import importlib
-import app.utils
-import src.llm_experiments.parser
-import src.llm_experiments.run_llm_eval
-importlib.reload(app.utils)
-importlib.reload(src.llm_experiments.parser)
-importlib.reload(src.llm_experiments.run_llm_eval)
-
 from app.utils import (
     TAG_COLORS,
     get_card_badge_and_body,
+    load_llm_json_predictions_index,
+    load_tsv_predictions_index,
+    normalize_lookup_key,
+    read_conll_light,
     render_model_card,
     render_tokens_html_content,
     strip_indent,
 )
-from src.data_loader.conll_dataset import read_conll
 from src.llm_experiments.parser import parse_llm_response_to_bio, tokenize_for_ner
 from src.llm_experiments.prompts import build_ner_prompt
 from src.llm_experiments.run_llm_eval import AVAILABLE_MODELS, DEFAULT_MODEL_ID
@@ -64,130 +60,381 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# Custom CSS giao diện hiện đại & ẩn triệt để sidebar panel
-st.markdown(
+if "ui_theme_mode" not in st.session_state:
+    st.session_state["ui_theme_mode"] = "auto"
+
+
+def _resolve_is_light_theme() -> bool:
+    mode = st.session_state.get("ui_theme_mode", "auto")
+    if mode == "light":
+        return True
+    if mode == "dark":
+        return False
+    theme_ctx = getattr(getattr(st, "context", None), "theme", None)
+    return getattr(theme_ctx, "type", None) == "light"
+
+
+IS_LIGHT_THEME = _resolve_is_light_theme()
+
+if IS_LIGHT_THEME:
+    _THEME_VARS_CSS = """
+        :root {
+            --ner-header-bg: linear-gradient(135deg, #ffffff 0%, #eff6ff 55%, #f5f3ff 100%);
+            --ner-header-border: #cbd5e1;
+            --ner-header-shadow: 0 6px 18px -4px rgba(15, 23, 42, 0.08);
+            --ner-title-gradient: linear-gradient(90deg, #0284c7, #4f46e5, #9333ea);
+            --ner-subtitle: #475569;
+            --ner-badge-uet-bg: rgba(2, 132, 199, 0.10);
+            --ner-badge-uet-color: #0369a1;
+            --ner-badge-uet-border: rgba(2, 132, 199, 0.28);
+            --ner-badge-dl-bg: rgba(147, 51, 234, 0.10);
+            --ner-badge-dl-color: #7e22ce;
+            --ner-badge-dl-border: rgba(147, 51, 234, 0.28);
+            --ner-badge-cmp-bg: rgba(22, 163, 74, 0.10);
+            --ner-badge-cmp-color: #15803d;
+            --ner-badge-cmp-border: rgba(22, 163, 74, 0.28);
+            --ner-card-bg: #ffffff;
+            --ner-card-header-bg: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+            --ner-card-body-bg: #ffffff;
+            --ner-card-border: #cbd5e1;
+            --ner-card-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+            --ner-surface-subtle: #f8fafc;
+            --ner-status-bar-bg: #f8fafc;
+            --ner-text-primary: #0f172a;
+            --ner-text-secondary: #475569;
+            --ner-entity-text: #0f172a;
+            --ner-gt-bg: #f8fafc;
+            --ner-gt-border: #94a3b8;
+            --ner-gt-label: #0284c7;
+            --ner-title-bilstm: #0284c7;
+            --ner-title-phobert: #4f46e5;
+            --ner-title-llm: #9333ea;
+            --ner-warn-bg: rgba(245, 158, 11, 0.10);
+            --ner-warn-border: rgba(217, 119, 6, 0.40);
+            --ner-warn-text: #92400e;
+            --ner-warn-badge-bg: rgba(245, 158, 11, 0.15);
+            --ner-warn-badge-text: #b45309;
+            --ner-err-bg: rgba(239, 68, 68, 0.08);
+            --ner-err-border: rgba(220, 38, 38, 0.35);
+            --ner-err-text: #991b1b;
+            --ner-err-badge-bg: rgba(239, 68, 68, 0.12);
+            --ner-err-badge-text: #b91c1c;
+            --ner-info-bg: rgba(147, 51, 234, 0.08);
+            --ner-info-border: rgba(147, 51, 234, 0.32);
+            --ner-info-text: #581c87;
+            --ner-info-detail: #6b21a8;
+            --ner-info-badge-bg: rgba(147, 51, 234, 0.12);
+            --ner-info-badge-text: #7e22ce;
+            --ner-ok-badge-bg: rgba(16, 185, 129, 0.14);
+            --ner-ok-badge-text: #047857;
+            --ner-ok-badge-border: rgba(16, 185, 129, 0.40);
+            --ner-loading-pill-bg: rgba(2, 132, 199, 0.10);
+            --ner-loading-pill-text: #0369a1;
+            --ner-loading-pill-border: rgba(2, 132, 199, 0.30);
+        }
     """
+else:
+    _THEME_VARS_CSS = """
+        :root {
+            --ner-header-bg: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            --ner-header-border: #334155;
+            --ner-header-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.4);
+            --ner-title-gradient: linear-gradient(90deg, #38bdf8, #818cf8, #c084fc);
+            --ner-subtitle: #94a3b8;
+            --ner-badge-uet-bg: rgba(56, 189, 248, 0.15);
+            --ner-badge-uet-color: #38bdf8;
+            --ner-badge-uet-border: rgba(56, 189, 248, 0.3);
+            --ner-badge-dl-bg: rgba(168, 85, 247, 0.15);
+            --ner-badge-dl-color: #c084fc;
+            --ner-badge-dl-border: rgba(168, 85, 247, 0.3);
+            --ner-badge-cmp-bg: rgba(34, 197, 94, 0.15);
+            --ner-badge-cmp-color: #4ade80;
+            --ner-badge-cmp-border: rgba(34, 197, 94, 0.3);
+            --ner-card-bg: #1e293b;
+            --ner-card-header-bg: linear-gradient(180deg, #1e293b 0%, #151e2e 100%);
+            --ner-card-body-bg: #090e17;
+            --ner-card-border: #334155;
+            --ner-card-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+            --ner-surface-subtle: #0f172a;
+            --ner-status-bar-bg: rgba(15, 23, 42, 0.85);
+            --ner-text-primary: #e2e8f0;
+            --ner-text-secondary: #94a3b8;
+            --ner-entity-text: #ffffff;
+            --ner-gt-bg: rgba(30, 41, 59, 0.7);
+            --ner-gt-border: #475569;
+            --ner-gt-label: #38bdf8;
+            --ner-title-bilstm: #38bdf8;
+            --ner-title-phobert: #818cf8;
+            --ner-title-llm: #c084fc;
+            --ner-warn-bg: rgba(245, 158, 11, 0.08);
+            --ner-warn-border: rgba(245, 158, 11, 0.35);
+            --ner-warn-text: #fde68a;
+            --ner-warn-badge-bg: rgba(245, 158, 11, 0.15);
+            --ner-warn-badge-text: #fbbf24;
+            --ner-err-bg: rgba(239, 68, 68, 0.1);
+            --ner-err-border: rgba(239, 68, 68, 0.35);
+            --ner-err-text: #fca5a5;
+            --ner-err-badge-bg: rgba(239, 68, 68, 0.15);
+            --ner-err-badge-text: #f87171;
+            --ner-info-bg: rgba(168, 85, 247, 0.08);
+            --ner-info-border: rgba(192, 132, 252, 0.35);
+            --ner-info-text: #f3e8ff;
+            --ner-info-detail: #c4b5fd;
+            --ner-info-badge-bg: rgba(168, 85, 247, 0.18);
+            --ner-info-badge-text: #d8b4fe;
+            --ner-ok-badge-bg: rgba(16, 185, 129, 0.15);
+            --ner-ok-badge-text: #34d399;
+            --ner-ok-badge-border: rgba(16, 185, 129, 0.35);
+            --ner-loading-pill-bg: rgba(56, 189, 248, 0.12);
+            --ner-loading-pill-text: #7dd3fc;
+            --ner-loading-pill-border: rgba(56, 189, 248, 0.3);
+        }
+    """
+
+# Custom CSS giao diện hiện đại (tự thích ứng Light/Dark mode) & ẩn triệt để sidebar panel
+st.markdown(
+    f"""
     <style>
+        {_THEME_VARS_CSS}
+
         /* Ẩn hoàn toàn sidebar và nút điều khiển mở sidebar */
         [data-testid="stSidebar"],
         [data-testid="stSidebarCollapsedControl"],
-        section[data-testid="stSidebar"] {
+        section[data-testid="stSidebar"] {{
             display: none !important;
-        }
+        }}
 
-        .main-header {
-            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-            border: 1px solid #334155;
+        .main-header {{
+            background: var(--ner-header-bg);
+            border: 1px solid var(--ner-header-border);
             padding: 24px;
             border-radius: 14px;
             margin-bottom: 20px;
-            box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.4);
-        }
-        .header-title {
+            box-shadow: var(--ner-header-shadow);
+        }}
+        .header-title {{
             font-size: 2.1rem;
             font-weight: 800;
-            background: linear-gradient(90deg, #38bdf8, #818cf8, #c084fc);
+            background: var(--ner-title-gradient);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             margin-bottom: 8px;
-        }
-        .header-subtitle {
-            color: #94a3b8;
+        }}
+        .header-subtitle {{
+            color: var(--ner-subtitle);
             font-size: 1.0rem;
             margin: 0;
-        }
-        .badge-tag {
+        }}
+        .badge-tag {{
             display: inline-block;
             padding: 3px 10px;
             font-size: 0.78rem;
             font-weight: 600;
             border-radius: 9999px;
             margin-right: 6px;
-        }
-        .badge-uet {
-            background: rgba(56, 189, 248, 0.15);
-            color: #38bdf8;
-            border: 1px solid rgba(56, 189, 248, 0.3);
-        }
-        .badge-dl {
-            background: rgba(168, 85, 247, 0.15);
-            color: #c084fc;
-            border: 1px solid rgba(168, 85, 247, 0.3);
-        }
-        .tag-legend-card {
-            background: #1e293b;
-            border: 1px solid #334155;
+        }}
+        .badge-uet {{
+            background: var(--ner-badge-uet-bg);
+            color: var(--ner-badge-uet-color);
+            border: 1px solid var(--ner-badge-uet-border);
+        }}
+        .badge-dl {{
+            background: var(--ner-badge-dl-bg);
+            color: var(--ner-badge-dl-color);
+            border: 1px solid var(--ner-badge-dl-border);
+        }}
+        .badge-cmp {{
+            background: var(--ner-badge-cmp-bg);
+            color: var(--ner-badge-cmp-color);
+            border: 1px solid var(--ner-badge-cmp-border);
+        }}
+        .tag-legend-card {{
+            background: var(--ner-card-bg);
+            border: 1px solid var(--ner-card-border);
             border-radius: 12px;
             padding: 20px 24px;
             margin-top: 24px;
             margin-bottom: 24px;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
-        }
-        @keyframes ner-spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
+            box-shadow: var(--ner-card-shadow);
+        }}
+        @keyframes ner-spin {{
+            0% {{ transform: rotate(0deg); }}
+            100% {{ transform: rotate(360deg); }}
+        }}
         /* Không làm mờ các phần tử tĩnh bên dưới (bảng chú thích, bảng so sánh) trong lúc chờ LLM phản hồi */
-        [data-stale="true"] {
+        [data-stale="true"] {{
             opacity: 1 !important;
             transition: none !important;
-        }
+        }}
     </style>
     """,
     unsafe_allow_html=True,
 )
 
 
-@st.cache_resource(show_spinner="Đang nạp mô hình BiLSTM-CRF từ checkpoint...")
-def get_bilstm_predictor():
-    """Nạp predictor BiLSTM-CRF trực tiếp từ checkpoint đã huấn luyện."""
+def _find_bilstm_checkpoint() -> Optional[Path]:
     search_paths = [
+        ROOT_DIR / "checkpoints" / "bilstm_crf" / "best.pt",
         ROOT_DIR / "checkpoints" / "bilstm_crf" / "best_model.pt",
         ROOT_DIR / "checkpoints" / "test_run" / "best.pt",
     ]
-    ckpt_path = None
     for p in search_paths:
         if p.exists():
-            ckpt_path = p
-            break
-
-    if ckpt_path is None:
-        candidates = list((ROOT_DIR / "checkpoints").glob("**/*.pt"))
+            return p
+    for pattern in ("bilstm*/**/*.pt", "test_run/**/*.pt"):
+        candidates = sorted((ROOT_DIR / "checkpoints").glob(pattern))
         if candidates:
-            ckpt_path = candidates[0]
+            return candidates[0]
+    return None
 
-    if ckpt_path is None:
-        return None, "Chưa tìm thấy file weights (.pt)"
 
-    try:
-        from src.models.bilstm_crf.inference import BiLSTMCRFPredictor
-        predictor = BiLSTMCRFPredictor(checkpoint_path=ckpt_path)
-        return predictor, str(ckpt_path.relative_to(ROOT_DIR))
-    except Exception as e:
-        return None, f"Lỗi khi nạp checkpoint: {e}"
+def _find_phobert_checkpoint() -> Optional[Path]:
+    search_paths = [
+        ROOT_DIR / "checkpoints" / "phobert" / "best.pt",
+        ROOT_DIR / "checkpoints" / "phobert" / "best_model.pt",
+    ]
+    for p in search_paths:
+        if p.exists():
+            return p
+    for pattern in ("phobert/*.pt", "phobert*/**/*.pt"):
+        candidates = sorted((ROOT_DIR / "checkpoints").glob(pattern))
+        if candidates:
+            return candidates[0]
+    return None
+
+
+class LocalModelLoader:
+    """Nạp song song BiLSTM-CRF và PhoBERT-CRF ở luồng nền để UI hiển thị tức thì."""
+
+    def __init__(self) -> None:
+        self.bilstm_model: Optional[Any] = None
+        self.bilstm_status: str = "Đang nạp checkpoint BiLSTM-CRF..."
+        self.bilstm_done = threading.Event()
+
+        self.phobert_model: Optional[Any] = None
+        self.phobert_status: str = "Đang nạp checkpoint PhoBERT-CRF..."
+        self.phobert_done = threading.Event()
+
+        self.all_done = threading.Event()
+        self.started_at: float = time.perf_counter()
+        self.finished_at: Optional[float] = None
+
+        self._thread = threading.Thread(
+            target=self._load_all,
+            name="ner-local-model-loader",
+            daemon=True,
+        )
+        self._thread.start()
+
+    @property
+    def is_ready(self) -> bool:
+        return self.all_done.is_set()
+
+    @property
+    def elapsed_sec(self) -> float:
+        end = self.finished_at if self.finished_at is not None else time.perf_counter()
+        return max(0.0, end - self.started_at)
+
+    def _load_bilstm(self) -> None:
+        ckpt_path = _find_bilstm_checkpoint()
+        if ckpt_path is None:
+            self.bilstm_status = "Chưa tìm thấy file weights (.pt) trong checkpoints/bilstm_crf/"
+            self.bilstm_done.set()
+            return
+        try:
+            from src.models.bilstm_crf.inference import BiLSTMCRFPredictor
+
+            self.bilstm_model = BiLSTMCRFPredictor(checkpoint_path=ckpt_path)
+            self.bilstm_status = str(ckpt_path.relative_to(ROOT_DIR))
+        except Exception as e:
+            self.bilstm_model = None
+            self.bilstm_status = f"Lỗi khi nạp checkpoint: {e}"
+        finally:
+            self.bilstm_done.set()
+
+    def _load_phobert(self) -> None:
+        ckpt_path = _find_phobert_checkpoint()
+        if ckpt_path is None:
+            self.phobert_status = "Chưa tìm thấy file weights (.pt) trong checkpoints/phobert/"
+            self.phobert_done.set()
+            return
+        try:
+            from src.models.pretrained.transformer_ner import TransformerNERPredictor
+
+            self.phobert_model = TransformerNERPredictor(checkpoint_path=ckpt_path)
+            self.phobert_status = str(ckpt_path.relative_to(ROOT_DIR))
+        except Exception as e:
+            self.phobert_model = None
+            self.phobert_status = f"Lỗi khi nạp checkpoint: {e}"
+        finally:
+            self.phobert_done.set()
+
+    def _load_all(self) -> None:
+        self._load_bilstm()
+        self._load_phobert()
+        self.finished_at = time.perf_counter()
+        self.all_done.set()
+
+    def wait_bilstm(self) -> Tuple[Optional[Any], str]:
+        self.bilstm_done.wait()
+        return self.bilstm_model, self.bilstm_status
+
+    def wait_phobert(self) -> Tuple[Optional[Any], str]:
+        self.phobert_done.wait()
+        return self.phobert_model, self.phobert_status
+
+
+@st.cache_resource
+def get_model_loader() -> LocalModelLoader:
+    """Singleton loader chạy nền duy nhất cho cả tiến trình Streamlit."""
+    return LocalModelLoader()
 
 
 @st.cache_data
 def load_test_sentences() -> List[Tuple[List[str], List[str]]]:
-    """Tải và lọc các câu có chứa thực thể trong tập test.conll."""
+    """Tải và lọc các câu có chứa thực thể trong tập test.conll (thuần Python, không kéo torch)."""
     test_path = ROOT_DIR / "data" / "processed" / "word" / "test.conll"
     if not test_path.exists():
         test_path = ROOT_DIR / "data" / "processed" / "syllable" / "test.conll"
     if not test_path.exists():
         return []
-    sents = read_conll(test_path)
+    sents = read_conll_light(test_path)
     with_entities = [s for s in sents if any(t != "O" for t in s[1])]
     return with_entities if with_entities else sents
 
 
-# Khởi tạo state mặc định cho cấu hình mô hình LLM và chiến lược prompting
+@st.cache_data
+def get_precomputed_bilstm_index() -> Dict[str, Tuple[List[str], List[str]]]:
+    return load_tsv_predictions_index(ROOT_DIR / "checkpoints" / "bilstm_crf" / "test_pred.tsv")
+
+
+@st.cache_data
+def get_precomputed_phobert_index() -> Dict[str, Tuple[List[str], List[str]]]:
+    return load_tsv_predictions_index(ROOT_DIR / "checkpoints" / "phobert" / "test_pred.tsv")
+
+
+@st.cache_data
+def get_precomputed_llm_index(shot_type: str) -> Dict[str, Tuple[List[str], List[str]]]:
+    fname = (
+        "llm_predictions_gemini35_flash_lite_zeroshot_full_sentences.json"
+        if shot_type == "zero_shot"
+        else "llm_predictions_gemini35_flash_lite_fewshot_full_sentences.json"
+    )
+    return load_llm_json_predictions_index(ROOT_DIR / "outputs" / fname)
+
+
+# Khởi tạo state mặc định cho cấu hình mô hình LLM, chiến lược prompting và chế độ chạy
 if "selected_model_id" not in st.session_state:
     st.session_state["selected_model_id"] = DEFAULT_MODEL_ID
 
 if "shot_type" not in st.session_state:
     st.session_state["shot_type"] = "few_shot"
 
-bilstm_model, bilstm_status = get_bilstm_predictor()
+if "inference_mode" not in st.session_state:
+    st.session_state["inference_mode"] = "live"
+
+# Kích hoạt nạp ngầm 2 mô hình local song song với việc vẽ giao diện
+model_loader = get_model_loader()
 
 
 # Lấy cấu hình đang hoạt động
@@ -208,7 +455,7 @@ st.markdown(
         <div style="margin-bottom: 8px;">
             <span class="badge-tag badge-uet">VNU - UET</span>
             <span class="badge-tag badge-dl">Môn Học Sâu</span>
-            <span class="badge-tag" style="background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.3);">
+            <span class="badge-tag badge-cmp">
                 So Sánh 3 Trường Phái NER
             </span>
         </div>
@@ -220,6 +467,64 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+
+def _render_loader_status_bar(loader: LocalModelLoader) -> None:
+    def _pill(name: str, done: bool, model_obj: Any, status_text: str) -> str:
+        if not done:
+            spin = (
+                '<span style="width: 10px; height: 10px; border: 2px solid var(--ner-loading-pill-border); '
+                'border-top-color: var(--ner-loading-pill-text); border-radius: 50%; display: inline-block; '
+                'margin-right: 6px; animation: ner-spin 0.85s linear infinite;"></span>'
+            )
+            return (
+                f'<span style="display: inline-flex; align-items: center; padding: 3px 10px; '
+                f'border-radius: 9999px; font-size: 0.78rem; font-weight: 600; '
+                f'background: var(--ner-loading-pill-bg); color: var(--ner-loading-pill-text); '
+                f'border: 1px solid var(--ner-loading-pill-border);">'
+                f'{spin}{name}: Đang nạp...</span>'
+            )
+        if model_obj is not None:
+            return (
+                f'<span style="display: inline-flex; align-items: center; padding: 3px 10px; '
+                f'border-radius: 9999px; font-size: 0.78rem; font-weight: 600; '
+                f'background: var(--ner-ok-badge-bg); color: var(--ner-ok-badge-text); '
+                f'border: 1px solid var(--ner-ok-badge-border);">'
+                f'🟢 {name}: Sẵn sàng ({html.escape(status_text)})</span>'
+            )
+        return (
+            f'<span style="display: inline-flex; align-items: center; padding: 3px 10px; '
+            f'border-radius: 9999px; font-size: 0.78rem; font-weight: 600; '
+            f'background: var(--ner-warn-badge-bg); color: var(--ner-warn-badge-text); '
+            f'border: 1px solid var(--ner-warn-border);">'
+            f'🟡 {name}: {html.escape(status_text)}</span>'
+        )
+
+    bilstm_pill = _pill("BiLSTM-CRF", loader.bilstm_done.is_set(), loader.bilstm_model, loader.bilstm_status)
+    phobert_pill = _pill("PhoBERT-CRF", loader.phobert_done.is_set(), loader.phobert_model, loader.phobert_status)
+    elapsed_note = (
+        f'<span style="font-size: 0.78rem; color: var(--ner-text-secondary); margin-left: auto;">'
+        f'{"✅ Đã nạp xong trong " if loader.is_ready else "⏳ Đang nạp song song với UI • "}'
+        f'{loader.elapsed_sec:.1f}s</span>'
+    )
+    bar_html = (
+        f'<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; '
+        f'padding: 8px 14px; margin-top: -10px; margin-bottom: 16px; border-radius: 10px; '
+        f'background: var(--ner-status-bar-bg); border: 1px solid var(--ner-card-border);">'
+        f'{bilstm_pill}{phobert_pill}{elapsed_note}'
+        f'</div>'
+    )
+    st.markdown(strip_indent(bar_html), unsafe_allow_html=True)
+
+
+if not model_loader.is_ready and hasattr(st, "fragment"):
+    @st.fragment(run_every=1.5)
+    def _live_loader_status_fragment() -> None:
+        _render_loader_status_bar(model_loader)
+
+    _live_loader_status_fragment()
+else:
+    _render_loader_status_bar(model_loader)
 
 # Nạp dữ liệu test set
 test_sentences = load_test_sentences()
@@ -247,6 +552,9 @@ if "has_run_comparison" not in st.session_state:
 if "bilstm_card_result" not in st.session_state:
     st.session_state["bilstm_card_result"] = None
 
+if "phobert_card_result" not in st.session_state:
+    st.session_state["phobert_card_result"] = None
+
 if "llm_card_result" not in st.session_state:
     st.session_state["llm_card_result"] = None
 
@@ -255,6 +563,7 @@ current_cfg = (selected_model_id, shot_type)
 if st.session_state.get("prev_model_cfg") != current_cfg:
     st.session_state["has_run_comparison"] = False
     st.session_state["bilstm_card_result"] = None
+    st.session_state["phobert_card_result"] = None
     st.session_state["llm_card_result"] = None
     st.session_state["prev_model_cfg"] = current_cfg
 
@@ -273,6 +582,7 @@ with col_random:
             # Tuyệt đối không gọi mô hình hay thuật toán khi bấm Random
             st.session_state["has_run_comparison"] = False
             st.session_state["bilstm_card_result"] = None
+            st.session_state["phobert_card_result"] = None
             st.session_state["llm_card_result"] = None
             st.rerun()
 with col_settings:
@@ -310,13 +620,32 @@ with col_settings:
             key="pop_shot_segmented",
         )
 
+        # Chế độ giao diện sáng / tối cho các thẻ hiển thị
+        chosen_theme = st.segmented_control(
+            "🎨 Giao Diện Thẻ",
+            options=["auto", "light", "dark"],
+            default=st.session_state.get("ui_theme_mode", "auto"),
+            format_func=lambda x: {"auto": "Tự động", "light": "Sáng", "dark": "Tối"}[x],
+            selection_mode="single",
+            required=True,
+            key="pop_theme_segmented",
+        )
+
         st.markdown("---")
         st.markdown("##### 📦 Trạng Thái Các Mô Hình Local:")
-        if bilstm_model is not None:
-            st.success(f"🟢 **BiLSTM-CRF:** Đã kết nối (`{bilstm_status}`)")
+        if not model_loader.bilstm_done.is_set():
+            st.info(f"⏳ **BiLSTM-CRF:** {model_loader.bilstm_status}")
+        elif model_loader.bilstm_model is not None:
+            st.success(f"🟢 **BiLSTM-CRF:** Đã kết nối (`{model_loader.bilstm_status}`)")
         else:
-            st.warning(f"🟡 **BiLSTM-CRF:** {bilstm_status}")
-        st.info("🟡 **PhoBERT-CRF:** Chưa có checkpoint (Nhánh 2 do TV2 phụ trách)")
+            st.warning(f"🟡 **BiLSTM-CRF:** {model_loader.bilstm_status}")
+
+        if not model_loader.phobert_done.is_set():
+            st.info(f"⏳ **PhoBERT-CRF:** {model_loader.phobert_status}")
+        elif model_loader.phobert_model is not None:
+            st.success(f"🟢 **PhoBERT-CRF:** Đã kết nối (`{model_loader.phobert_status}`)")
+        else:
+            st.warning(f"🟡 **PhoBERT-CRF:** {model_loader.phobert_status}")
 
         # Cập nhật reactive khi thay đổi trong popover
         if chosen_model != st.session_state.get("selected_model_id"):
@@ -329,17 +658,31 @@ with col_settings:
             st.session_state["llm_card_result"] = None
             st.rerun()
 
-# Ô nhập văn bản người dùng
+        if chosen_theme and chosen_theme != st.session_state.get("ui_theme_mode"):
+            st.session_state["ui_theme_mode"] = chosen_theme
+            st.rerun()
+
+# Ô nhập văn bản người dùng (khóa khi đang ở chế độ JSON để đảm bảo câu luôn khớp tập test đã lưu)
+is_json_mode = st.session_state.get("inference_mode", "live") == "json"
 user_text = st.text_area(
     label="Văn bản đầu vào",
     label_visibility="collapsed",
     value=st.session_state["input_text"],
     height=85,
+    disabled=is_json_mode,
+    help=(
+        "Đang khóa ở chế độ JSON — bấm '🎲 Random' để chọn câu từ 3.000 câu test đã lưu sẵn."
+        if is_json_mode
+        else None
+    ),
 )
+if is_json_mode:
+    st.caption("🔒 Chế độ JSON đang khóa ô nhập — bấm **🎲 Random** để đổi sang câu khác trong 3.000 câu test đã lưu sẵn.")
 
 if user_text.strip() != st.session_state.get("prev_user_text"):
     st.session_state["has_run_comparison"] = False
     st.session_state["bilstm_card_result"] = None
+    st.session_state["phobert_card_result"] = None
     st.session_state["llm_card_result"] = None
     st.session_state["prev_user_text"] = user_text.strip()
 
@@ -352,18 +695,77 @@ if gt_data is not None:
         gt_html = render_tokens_html_content(gt_tokens, gt_tags)
         gt_box = (
             f'<div style="margin-top: -6px; margin-bottom: 16px; padding: 10px 14px; '
-            f'background: rgba(30, 41, 59, 0.7); border: 1px dashed #475569; border-radius: 8px; line-height: 2.0;">'
-            f'<span style="font-weight: 700; color: #38bdf8; font-size: 0.82rem; margin-right: 8px; text-transform: uppercase;">'
+            f'background: var(--ner-gt-bg); border: 1px dashed var(--ner-gt-border); border-radius: 8px; line-height: 2.0;">'
+            f'<span style="font-weight: 700; color: var(--ner-gt-label); font-size: 0.82rem; margin-right: 8px; text-transform: uppercase;">'
             f'🎯 Nhãn chuẩn (Ground-Truth):</span>{gt_html}</div>'
         )
         st.markdown(strip_indent(gt_box), unsafe_allow_html=True)
 
-# Nút kích hoạt so sánh
-btn_predict = st.button("🚀 So Sánh 3 Mô Hình", type="primary", use_container_width=True)
+# Thanh hành động: Chuyển chế độ (Inference trực tiếp / Lấy từ JSON) + Nút kích hoạt so sánh
+col_mode, col_run = st.columns([3.8, 6.2], gap="small", vertical_alignment="center")
+with col_mode:
+    chosen_mode = st.segmented_control(
+        "Chế độ nguồn dữ liệu",
+        label_visibility="collapsed",
+        options=["live", "json"],
+        default=st.session_state.get("inference_mode", "live"),
+        format_func=lambda m: "⚡ Inference trực tiếp" if m == "live" else "📦 Lấy từ kết quả có sẵn",
+        selection_mode="single",
+        required=True,
+        key="main_inference_mode",
+    )
+    if chosen_mode and chosen_mode != st.session_state.get("inference_mode"):
+        st.session_state["inference_mode"] = chosen_mode
+        st.session_state["bilstm_card_result"] = None
+        st.session_state["phobert_card_result"] = None
+        st.session_state["llm_card_result"] = None
+        if chosen_mode == "json":
+            # Đảm bảo văn bản đang hiển thị khớp 1 câu trong tập test đã lưu sẵn
+            gt_cur = st.session_state.get("ground_truth")
+            if gt_cur is not None:
+                gt_plain = " ".join(gt_cur[0]).replace("_", " ")
+                if normalize_lookup_key(user_text) != normalize_lookup_key(gt_plain):
+                    st.session_state["input_text"] = gt_plain
+            elif test_sentences:
+                init_tokens, init_tags = test_sentences[0]
+                st.session_state["input_text"] = " ".join(init_tokens).replace("_", " ")
+                st.session_state["ground_truth"] = (init_tokens, init_tags)
+            st.session_state["has_run_comparison"] = True
+        else:
+            st.session_state["has_run_comparison"] = False
+        st.rerun()
+
+inference_mode = st.session_state.get("inference_mode", "live")
+
+with col_run:
+    if inference_mode == "live":
+        btn_predict = st.button(
+            "🚀 So Sánh 3 Mô Hình (Inference trực tiếp)",
+            type="primary",
+            use_container_width=True,
+        )
+    else:
+        btn_predict = False
+        if st.button(
+            "🎲 Random Câu Mới & Hiện Kết Quả Ngay (Từ JSON)",
+            type="primary",
+            use_container_width=True,
+        ):
+            if test_sentences:
+                rand_sent = random.choice(test_sentences)
+                tokens, tags = rand_sent
+                st.session_state["input_text"] = " ".join(tokens).replace("_", " ")
+                st.session_state["ground_truth"] = (tokens, tags)
+                st.session_state["bilstm_card_result"] = None
+                st.session_state["phobert_card_result"] = None
+                st.session_state["llm_card_result"] = None
+                st.rerun()
 if btn_predict:
     st.session_state["has_run_comparison"] = True
 
+should_show_results = (inference_mode == "json") or bool(st.session_state.get("has_run_comparison"))
 text_to_eval = user_text.strip()
+lookup_key = normalize_lookup_key(text_to_eval) if text_to_eval else ""
 
 # Chia 3 cột so sánh trực tiếp
 col1, col2, col3 = st.columns(3)
@@ -372,79 +774,194 @@ col1, col2, col3 = st.columns(3)
 # CỘT 1: BiLSTM-CRF (From Scratch - TV1)
 # ----------------------------------------------------
 with col1:
+    card1_placeholder = st.empty()
     if not text_to_eval:
         card1_html = render_model_card(
             title="1. BiLSTM-CRF",
             subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
-            title_color="#38bdf8",
+            title_color="var(--ner-title-bilstm)",
             status_badge="⏸️ Chờ nhập liệu",
             status_message="Vui lòng nhập văn bản hoặc bấm '🎲 Random' để nạp câu kiểm thử.",
         )
-    elif not st.session_state.get("has_run_comparison"):
+    elif not should_show_results:
         card1_html = render_model_card(
             title="1. BiLSTM-CRF",
             subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
-            title_color="#38bdf8",
+            title_color="var(--ner-title-bilstm)",
             status_badge="⏸️ Chờ kích hoạt",
             status_message="Nhấn nút '🚀 So Sánh 3 Mô Hình' ở trên để bắt đầu suy luận.",
         )
     else:
         if btn_predict or st.session_state.get("bilstm_card_result") is None:
-            if bilstm_model is not None:
-                try:
-                    t0 = time.perf_counter()
-                    pred_pairs = bilstm_model.predict(text_to_eval)
-                    lat1 = (time.perf_counter() - t0) * 1000.0
-                    tokens1 = [p[0] for p in pred_pairs]
-                    tags1 = [p[1] for p in pred_pairs]
+            if inference_mode == "json":
+                pre_bilstm = get_precomputed_bilstm_index().get(lookup_key)
+                if pre_bilstm is not None:
+                    tokens1, tags1 = pre_bilstm
                     card1_html = render_model_card(
                         title="1. BiLSTM-CRF",
-                        subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
-                        title_color="#38bdf8",
-                        latency_ms=lat1,
+                        subtitle="Char-CNN + Word2Vec + CRF (test_pred.tsv)",
+                        title_color="var(--ner-title-bilstm)",
+                        custom_badge="📦 Từ file lưu sẵn",
                         tokens=tokens1,
                         tags=tags1,
                     )
-                except Exception as e:
+                else:
                     card1_html = render_model_card(
                         title="1. BiLSTM-CRF",
                         subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
-                        title_color="#38bdf8",
-                        error_message=f"Lỗi khi thực thi mô hình BiLSTM-CRF: {e}",
+                        title_color="var(--ner-title-bilstm)",
+                        status_badge="ℹ️ Ngoài tập test",
+                        status_message="Câu này không nằm trong 3.000 câu test đã lưu sẵn. Bấm '🎲 Random' hoặc chuyển sang '⚡ Inference trực tiếp' để chạy mô hình thật.",
                     )
             else:
-                card1_html = render_model_card(
-                    title="1. BiLSTM-CRF",
-                    subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
-                    title_color="#38bdf8",
-                    status_message="Chưa tìm thấy checkpoint (.pt) trong checkpoints/bilstm_crf/. Vui lòng huấn luyện mô hình để đo đạc thực tế.",
-                )
+                if not model_loader.bilstm_done.is_set():
+                    card1_placeholder.markdown(
+                        render_model_card(
+                            title="1. BiLSTM-CRF",
+                            subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
+                            title_color="var(--ner-title-bilstm)",
+                            loading_badge="Đang nạp model",
+                            loading_message="Đang hoàn tất nạp checkpoint BiLSTM-CRF...",
+                            loading_detail="Mô hình đang được nạp ngầm vào RAM và sẽ suy luận ngay khi sẵn sàng.",
+                        ),
+                        unsafe_allow_html=True,
+                    )
+                bilstm_model, bilstm_status = model_loader.wait_bilstm()
+                if bilstm_model is not None:
+                    try:
+                        t0 = time.perf_counter()
+                        pred_pairs = bilstm_model.predict(text_to_eval)
+                        lat1 = (time.perf_counter() - t0) * 1000.0
+                        tokens1 = [p[0] for p in pred_pairs]
+                        tags1 = [p[1] for p in pred_pairs]
+                        card1_html = render_model_card(
+                            title="1. BiLSTM-CRF",
+                            subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
+                            title_color="var(--ner-title-bilstm)",
+                            latency_ms=lat1,
+                            tokens=tokens1,
+                            tags=tags1,
+                        )
+                    except Exception as e:
+                        card1_html = render_model_card(
+                            title="1. BiLSTM-CRF",
+                            subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
+                            title_color="var(--ner-title-bilstm)",
+                            error_message=f"Lỗi khi thực thi mô hình BiLSTM-CRF: {e}",
+                        )
+                else:
+                    card1_html = render_model_card(
+                        title="1. BiLSTM-CRF",
+                        subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
+                        title_color="var(--ner-title-bilstm)",
+                        status_message=f"Không thể nạp checkpoint BiLSTM-CRF ({bilstm_status}). Vui lòng kiểm tra file checkpoints/bilstm_crf/best.pt.",
+                    )
             st.session_state["bilstm_card_result"] = card1_html
         else:
             card1_html = st.session_state["bilstm_card_result"]
 
-    st.markdown(card1_html, unsafe_allow_html=True)
+    card1_placeholder.markdown(card1_html, unsafe_allow_html=True)
 
 # ----------------------------------------------------
-# CỘT 2: PhoBERT-CRF (Pretrained SOTA - TV2) - TRUNG THỰC VỀ TIẾN ĐỘ
+# CỘT 2: PhoBERT-CRF (Pretrained SOTA - TV2)
 # ----------------------------------------------------
 with col2:
-    phobert_ckpt = ROOT_DIR / "checkpoints" / "phobert"
-    if phobert_ckpt.exists() and any(phobert_ckpt.glob("*.pt")):
+    card2_placeholder = st.empty()
+    phobert_subtitle = "vinai/phobert-base-v2 + CRF (Pretrained)"
+    if model_loader.phobert_model is not None:
+        m_cfg = model_loader.phobert_model.cfg.get("model", {})
+        head_name = "CRF" if m_cfg.get("use_crf", True) else "Linear"
+        phobert_subtitle = f"{m_cfg.get('name', 'vinai/phobert-base-v2')} + {head_name} (Pretrained)"
+
+    if not text_to_eval:
         card2_html = render_model_card(
             title="2. PhoBERT-CRF",
-            subtitle="vinai/phobert-base-v2 (Pretrained Transformer)",
-            title_color="#818cf8",
-            status_message="Đang nạp checkpoint PhoBERT...",
+            subtitle=phobert_subtitle,
+            title_color="var(--ner-title-phobert)",
+            status_badge="⏸️ Chờ nhập liệu",
+            status_message="Vui lòng nhập văn bản hoặc bấm '🎲 Random' để nạp câu kiểm thử.",
+        )
+    elif not should_show_results:
+        card2_html = render_model_card(
+            title="2. PhoBERT-CRF",
+            subtitle=phobert_subtitle,
+            title_color="var(--ner-title-phobert)",
+            status_badge="⏸️ Chờ kích hoạt",
+            status_message="Nhấn nút '🚀 So Sánh 3 Mô Hình' ở trên để bắt đầu suy luận.",
         )
     else:
-        card2_html = render_model_card(
-            title="2. PhoBERT-CRF",
-            subtitle="vinai/phobert-base-v2 (Pretrained Transformer)",
-            title_color="#818cf8",
-            status_message="Mô hình PhoBERT-CRF chưa được huấn luyện (Nhánh 2 do TV2 phụ trách). Chưa có checkpoint để đo độ trễ và dự đoán thực tế.",
-        )
-    st.markdown(card2_html, unsafe_allow_html=True)
+        if btn_predict or st.session_state.get("phobert_card_result") is None:
+            if inference_mode == "json":
+                pre_phobert = get_precomputed_phobert_index().get(lookup_key)
+                if pre_phobert is not None:
+                    tokens2, tags2 = pre_phobert
+                    card2_html = render_model_card(
+                        title="2. PhoBERT-CRF",
+                        subtitle="vinai/phobert-base-v2 + CRF (test_pred.tsv)",
+                        title_color="var(--ner-title-phobert)",
+                        custom_badge="📦 Từ file lưu sẵn",
+                        tokens=tokens2,
+                        tags=tags2,
+                    )
+                else:
+                    card2_html = render_model_card(
+                        title="2. PhoBERT-CRF",
+                        subtitle=phobert_subtitle,
+                        title_color="var(--ner-title-phobert)",
+                        status_badge="ℹ️ Ngoài tập test",
+                        status_message="Câu này không nằm trong 3.000 câu test đã lưu sẵn. Bấm '🎲 Random' hoặc chuyển sang '⚡ Inference trực tiếp' để chạy mô hình thật.",
+                    )
+            else:
+                if not model_loader.phobert_done.is_set():
+                    card2_placeholder.markdown(
+                        render_model_card(
+                            title="2. PhoBERT-CRF",
+                            subtitle=phobert_subtitle,
+                            title_color="var(--ner-title-phobert)",
+                            loading_badge="Đang nạp model",
+                            loading_message="Đang hoàn tất nạp checkpoint PhoBERT-CRF...",
+                            loading_detail="Mô hình đang được nạp ngầm vào RAM và sẽ suy luận ngay khi sẵn sàng.",
+                        ),
+                        unsafe_allow_html=True,
+                    )
+                phobert_model, phobert_status = model_loader.wait_phobert()
+                if phobert_model is not None:
+                    m_cfg = phobert_model.cfg.get("model", {})
+                    head_name = "CRF" if m_cfg.get("use_crf", True) else "Linear"
+                    phobert_subtitle = f"{m_cfg.get('name', 'vinai/phobert-base-v2')} + {head_name} (Pretrained)"
+                    try:
+                        t0 = time.perf_counter()
+                        pred_pairs2 = phobert_model.predict(text_to_eval)
+                        lat2 = (time.perf_counter() - t0) * 1000.0
+                        tokens2 = [p[0] for p in pred_pairs2]
+                        tags2 = [p[1] for p in pred_pairs2]
+                        card2_html = render_model_card(
+                            title="2. PhoBERT-CRF",
+                            subtitle=phobert_subtitle,
+                            title_color="var(--ner-title-phobert)",
+                            latency_ms=lat2,
+                            tokens=tokens2,
+                            tags=tags2,
+                        )
+                    except Exception as e:
+                        card2_html = render_model_card(
+                            title="2. PhoBERT-CRF",
+                            subtitle=phobert_subtitle,
+                            title_color="var(--ner-title-phobert)",
+                            error_message=f"Lỗi khi thực thi mô hình PhoBERT-CRF: {e}",
+                        )
+                else:
+                    card2_html = render_model_card(
+                        title="2. PhoBERT-CRF",
+                        subtitle=phobert_subtitle,
+                        title_color="var(--ner-title-phobert)",
+                        status_message=f"Không thể nạp checkpoint PhoBERT ({phobert_status}). Vui lòng kiểm tra file checkpoints/phobert/best.pt.",
+                    )
+            st.session_state["phobert_card_result"] = card2_html
+        else:
+            card2_html = st.session_state["phobert_card_result"]
+
+    card2_placeholder.markdown(card2_html, unsafe_allow_html=True)
 
 # ----------------------------------------------------
 # CỘT 3: LLM In-Context Learning (TV3) - CHỈ CHẠY KHI NHẤN NÚT
@@ -459,27 +976,47 @@ with col3:
         card3_html = render_model_card(
             title=llm_title,
             subtitle=llm_subtitle,
-            title_color="#c084fc",
+            title_color="var(--ner-title-llm)",
             status_badge="⏸️ Chờ nhập liệu",
             status_message="Vui lòng nhập văn bản hoặc bấm '🎲 Random' để nạp câu kiểm thử.",
         )
         card3_placeholder.markdown(card3_html, unsafe_allow_html=True)
-    elif not st.session_state.get("has_run_comparison"):
+    elif not should_show_results:
         card3_html = render_model_card(
             title=llm_title,
             subtitle=llm_subtitle,
-            title_color="#c084fc",
+            title_color="var(--ner-title-llm)",
             status_badge="⏸️ Chờ kích hoạt",
             status_message="Nhấn nút '🚀 So Sánh 3 Mô Hình' ở trên để gửi prompt tới LLM.",
         )
         card3_placeholder.markdown(card3_html, unsafe_allow_html=True)
     else:
         if btn_predict or st.session_state.get("llm_card_result") is None:
-            if not api_key:
+            if inference_mode == "json":
+                pre_llm = get_precomputed_llm_index(shot_type).get(lookup_key)
+                if pre_llm is not None:
+                    tokens3, tags3 = pre_llm
+                    card3_html = render_model_card(
+                        title=llm_title,
+                        subtitle=f"gemini-3.5-flash-lite • {llm_strategy_name} (JSON)",
+                        title_color="var(--ner-title-llm)",
+                        custom_badge="📦 Từ file JSON",
+                        tokens=tokens3,
+                        tags=tags3,
+                    )
+                else:
+                    card3_html = render_model_card(
+                        title=llm_title,
+                        subtitle=f"gemini-3.5-flash-lite • {llm_strategy_name} (JSON)",
+                        title_color="var(--ner-title-llm)",
+                        status_badge="ℹ️ Ngoài tập test",
+                        status_message="Câu này không nằm trong 3.000 câu test đã lưu sẵn trong file JSON. Bấm '🎲 Random' hoặc chuyển sang '⚡ Inference trực tiếp' để gọi API.",
+                    )
+            elif not api_key:
                 card3_html = render_model_card(
                     title=llm_title,
                     subtitle=llm_subtitle,
-                    title_color="#c084fc",
+                    title_color="var(--ner-title-llm)",
                     status_badge="⚠️ Thiếu API Key",
                     status_message=f"Chưa tìm thấy biến môi trường {api_key_env_var} trong file .env. Vui lòng cấu hình {api_key_env_var}=... trong file .env để gọi mô hình.",
                 )
@@ -493,7 +1030,7 @@ with col3:
                     loading_html = render_model_card(
                         title=llm_title,
                         subtitle=llm_subtitle,
-                        title_color="#c084fc",
+                        title_color="var(--ner-title-llm)",
                         loading_badge=badge,
                         loading_message=message,
                         loading_detail=detail,
@@ -555,7 +1092,7 @@ with col3:
                     card3_html = render_model_card(
                         title=llm_title,
                         subtitle=llm_subtitle,
-                        title_color="#c084fc",
+                        title_color="var(--ner-title-llm)",
                         latency_ms=lat3,
                         tokens=raw_tokens,
                         tags=tags3,
@@ -564,7 +1101,7 @@ with col3:
                     card3_html = render_model_card(
                         title=llm_title,
                         subtitle=llm_subtitle,
-                        title_color="#c084fc",
+                        title_color="var(--ner-title-llm)",
                         error_message=f"Lỗi gọi API ({model_name}): {e}",
                     )
             st.session_state["llm_card_result"] = card3_html
@@ -581,21 +1118,21 @@ tag_items_html = []
 for tag_name, color in TAG_COLORS.items():
     desc = TAG_DESCRIPTIONS.get(tag_name, "Nhãn thực thể")
     tag_items_html.append(
-        f'<div style="background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 9px 12px; '
+        f'<div style="background: var(--ner-surface-subtle); border: 1px solid var(--ner-card-border); border-radius: 8px; padding: 9px 12px; '
         f'display: flex; align-items: center; justify-content: space-between; gap: 10px;">'
         f'<span style="display: inline-block; padding: 3px 8px; font-size: 0.78rem; border-radius: 4px; '
-        f'background: {color["bg"]}; border: 1px solid {color["border"]}; color: #ffffff; font-weight: 700; white-space: nowrap;">'
+        f'background: {color["bg"]}; border: 1px solid {color["border"]}; color: var(--ner-entity-text); font-weight: 700; white-space: nowrap;">'
         f'{tag_name}</span>'
-        f'<span style="font-size: 0.8rem; color: #94a3b8; text-align: right;">{desc}</span>'
+        f'<span style="font-size: 0.8rem; color: var(--ner-text-secondary); text-align: right;">{desc}</span>'
         f'</div>'
     )
 
 legend_box_html = f"""
 <div class="tag-legend-card">
-    <div style="font-size: 1.15rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
-        <span>🎨 BẢNG CHÚ THÍCH NHÃN THỰC THỂ (NER TAGS)</span>
+    <div style="font-size: 1.15rem; font-weight: 700; color: var(--ner-text-primary); margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
+        <span>🎨 BẢNG CHÚ THÍCH NHÃN THỰC THỂ</span>
     </div>
-    <p style="font-size: 0.86rem; color: #94a3b8; margin-bottom: 16px;">
+    <p style="font-size: 0.86rem; color: var(--ner-text-secondary); margin-bottom: 16px;">
         Quy chuẩn mã màu cho từng loại thực thể được nhận dạng trong văn bản (áp dụng cho tập PhoNER-COVID19 và VLSP NER):
     </p>
     <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px;">
@@ -614,11 +1151,11 @@ st.subheader("📊 Bảng Đối So Sánh 3 Trường Phái Kỹ Thuật")
 comp_table = """
 | Tiêu Chí So Sánh | 1. BiLSTM-CRF (From Scratch) | 2. PhoBERT-CRF (Pretrained) | 3. LLM (In-Context Learning) |
 | :--- | :--- | :--- | :--- |
-| **Cách tiếp cận** | Huấn luyện từ đầu (Word + CharCNN + CRF) | Tinh chỉnh mô hình tiền huấn luyện | Prompting Few-shot (`gemini-3.5-flash-lite`) |
-| **Độ trễ suy luận** | **Siêu nhanh (~3.36 ms/câu)** | *Chưa đo đạc (chờ checkpoint TV2)* | Chậm (~1,357 ms/câu qua API) |
-| **Tài nguyên yêu cầu** | Rất nhẹ (Chạy tốt trên CPU) | Cần GPU vừa (2 - 4GB VRAM) | Cần API Cloud hoặc GPU lớn |
-| **Span F1 (Thực tế)** | **92.42%** *(P: 93.46% / R: 91.41%, 3000 câu)* | *Chưa đo đạc (chờ checkpoint TV2)* | **86.62%** *(P: 85.16% / R: 88.13%, 200 câu)* |
-| **Xử lý OOV (Từ mới)** | Khá (**80.05% F1** vs In-Vocab 93.99%) | *Chưa đo đạc (nhờ Subword BPE)* | **Tốt nhất (87.70% F1** vs In-Vocab 86.42%) |
-| **Rủi ro chính** | Giảm Recall trên từ OOV (75.23% R) | Cần dữ liệu gán nhãn lớn để train | Bắt thừa / Hallucination (39.90% lỗi) & lệch biên (32.12%) |
+| **Cách tiếp cận** | Huấn luyện từ đầu (Word + Char-CNN + CRF) | Tinh chỉnh `vinai/phobert-base-v2` + CRF (mức từ) | Prompting Few-shot (`gemini-3.5-flash-lite`) |
+| **Độ trễ suy luận** | **Siêu nhanh (~3.11 ms/câu)** | Nhanh (~8.20 ms/câu trên GPU) | Chậm (~415.65 ms/câu qua API) |
+| **Tài nguyên yêu cầu** | Rất nhẹ (~4.24M tham số, chạy tốt trên CPU) | Trung bình (~134.42M tham số, tối ưu với GPU) | Cần API Cloud hoặc GPU lớn |
+| **Span F1 (Thực tế)** | **92.63%** *(P: 93.05% / R: 92.20%, 3.000 câu)* | **95.93%** *(P: 95.87% / R: 95.99%, 3.000 câu)* | **89.55%** *(P: 89.04% / R: 90.07%, 3.000 câu)* |
+| **Xử lý OOV (Từ mới)** | Khá (**80.83% F1** vs In-Vocab 94.13%) | **Tốt nhất (92.54% F1** vs In-Vocab 96.39%) | Tốt (**87.56% F1** vs In-Vocab 89.81%) |
+| **Rủi ro chính** | Giảm Recall trên từ OOV (76.82% R) & bỏ sót (436 FN) | Lệch biên (192 lỗi) & phụ thuộc tách từ đầu vào | Đoán thừa / Hallucination (686 FP) & lệch biên (423 lỗi) |
 """
 st.markdown(comp_table)

@@ -1,0 +1,369 @@
+% Biên dịch bằng XeLaTeX hoặc LuaLaTeX để hỗ trợ tiếng Việt Unicode.
+\documentclass[11pt,a4paper]{article}
+\usepackage[final]{acl}
+
+% Hỗ trợ tiếng Việt với XeLaTeX / LuaLaTeX
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+\setotherlanguage{english}
+
+% Các gói hỗ trợ toán, bảng biểu, hình ảnh và căn lề
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{microtype}
+
+\title{Nhận dạng Thực thể có tên Tiếng Việt trên Dữ liệu PhoNER\_COVID19:\\So sánh BiLSTM-CRF, Mô hình Ngôn ngữ Tiền huấn luyện và LLM}
+
+\author{
+  Nguyễn Minh Huy (24022356) \quad
+  Nguyễn Công Anh (24022254) \quad
+  Nguyễn Hoàng Công (24022272) \\
+  Trường Đại học Công nghệ, ĐHQGHN \\
+  \texttt{\{24022356, 24022254, 24022272\}@vnu.edu.vn}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Nhận dạng thực thể có tên là bài toán nền tảng trong xử lý ngôn ngữ tự nhiên tiếng Việt, đặc biệt ở các miền chuyên biệt như y tế và dịch tễ. Trong báo cáo này, nhóm triển khai và đối chiếu toàn diện ba trường phái tiếp cận trên toàn bộ tập kiểm thử chuẩn của bộ dữ liệu PhoNER\_COVID19 gồm 3.000 câu và 11.735 thực thể: mô hình gán nhãn chuỗi BiLSTM-CRF kết hợp Char-CNN tự cài đặt từ đầu; tinh chỉnh các mô hình ngôn ngữ tiền huấn luyện gồm PhoBERT ở mức từ và XLM-RoBERTa ở mức âm tiết lẫn mức từ với tầng đầu ra Linear và CRF; và đánh giá khả năng học trong ngữ cảnh của mô hình ngôn ngữ lớn Gemini 3.5 Flash Lite ở cả hai chế độ zero-shot và few-shot. Kết quả thực nghiệm trên cùng quy chuẩn đánh giá thống nhất cho thấy \texttt{phobert\_word\_crf\_best} đạt hiệu năng cao nhất với 95.93\% Micro-F1, 94.56\% Macro-F1 và 92.54\% OOV-F1, vượt qua \texttt{xlmr\_syllable\_crf} (95.51\%), \texttt{bilstm\_dropout\_05} (92.63\%), LLM Few-shot (89.55\%) và LLM Zero-shot (88.91\%). Các phân tích lỗi thực thể và thí nghiệm ablation đồng thời khẳng định vai trò bắt buộc của tinh chỉnh toàn mạng trên PhoBERT, tầm quan trọng của đặc trưng ký tự đối với BiLSTM-CRF, sự tương thích giữa SentencePiece và dữ liệu mức âm tiết trên XLM-RoBERTa, cũng như ưu thế xử lý từ lạ (87.56\% OOV-F1) nhưng hạn chế về độ chính xác biên của LLM.
+\end{abstract}
+
+\section{Giới thiệu}
+\label{sec:intro}
+
+Nhận dạng thực thể có tên nhằm xác định ranh giới và phân loại các thực thể quan trọng trong văn bản phi cấu trúc. Đối với tiếng Việt, bài toán này đối mặt với ba thách thức đặc thù: ranh giới từ không đồng nhất với khoảng trắng giữa từ đơn âm tiết và từ ghép đa âm tiết; hệ thống dấu thanh có thể tồn tại ở hai dạng mã hóa Unicode NFC và NFD; và tỷ lệ thực thể ngoài từ điển huấn luyện cao với tên riêng, mã định danh, thuật ngữ y khoa mới, đi kèm tình trạng mất cân bằng lớp nghiêm trọng khi nhãn \texttt{O} chiếm 79.05\% tập huấn luyện.
+
+\paragraph{Phát biểu bài toán.}
+Cho một câu văn bản tiếng Việt đầu vào dưới dạng chuỗi $T$ đơn vị $X = (x_1, x_2, \dots, x_T)$ ở mức từ hoặc âm tiết. Đầu ra của hệ thống là chuỗi nhãn $Y = (y_1, y_2, \dots, y_T)$ theo chuẩn gán nhãn IOB2 tương ứng với 10 loại thực thể của bộ dữ liệu PhoNER\_COVID19 \citep{truong-etal-2021-covid}: \texttt{PATIENT\_ID}, \texttt{NAME}, \texttt{AGE}, \texttt{GENDER}, \texttt{JOB}, \texttt{LOCATION}, \texttt{ORGANIZATION}, \texttt{SYMPTOM\_AND\_DISEASE}, \texttt{TRANSPORTATION}, và \texttt{DATE}.
+
+\paragraph{Đóng góp chính.}
+Trong phạm vi đồ án môn học, nhóm thực hiện bốn đóng góp sau:
+\begin{itemize}
+    \item Xây dựng pipeline dữ liệu chuẩn hóa dùng chung (chuẩn hóa Unicode NFC, chuyển đổi IOB1 sang IOB2 lũy đẳng, tách biệt từ điển theo tập huấn luyện) và tự cài đặt hoàn chỉnh kiến trúc BiLSTM-CRF (Char-CNN, Char-BiLSTM, Forward Log-Sum-Exp, giải mã Viterbi và ràng buộc BIO) kèm 27 kiểm thử đơn vị đạt 100\%.
+    \item Thiết kế mô hình \texttt{TransformerNER} với cơ chế đồng bộ nhãn subword đầu tiên, khảo sát có kiểm soát các cấu hình PhoBERT và XLM-RoBERTa (Linear và CRF, đóng băng backbone, độ nhạy tốc độ học, mức từ và mức âm tiết) trên hạ tầng đánh giá thống nhất \texttt{seqeval} Strict IOB2 và Weights \& Biases.
+    \item Đánh giá LLM Gemini 3.5 Flash Lite ở cả hai chế độ zero-shot và few-shot trên toàn bộ 3.000 câu kiểm thử, đồng thời thực hiện phân tích lỗi ở cấp độ thực thể và đối chiếu trực diện với cả hai nhánh học sâu.
+    \item Xây dựng ứng dụng Web Demo bằng Streamlit cho phép suy luận và so sánh trực quan song song cả ba trường phái trên cùng một câu đầu vào.
+\end{itemize}
+
+\section{Các nghiên cứu liên quan}
+\label{sec:related}
+
+\paragraph{Mô hình gán nhãn chuỗi dựa trên RNN.}
+Kiến trúc BiLSTM-CRF \citep{huang-etal-2015-bidirectional} kết hợp biểu diễn mức ký tự như Char-CNN hoặc Char-BiLSTM là chuẩn mực cho bài toán gán nhãn chuỗi trước kỷ nguyên Transformer \citep{lample-etal-2016-neural, ma-hovy-2016-end, chiu-nichols-2016-named}. Tầng BiLSTM trích xuất ngữ cảnh hai chiều, đặc trưng ký tự nắm bắt hình thái tên riêng và mã định danh mới, trong khi tầng CRF mô hình hóa ràng buộc chuyển tiếp giữa các nhãn \texttt{B-} và \texttt{I-} hợp lệ.
+
+\paragraph{Mô hình ngôn ngữ tiền huấn luyện.}
+Tại Việt Nam, PhoBERT \citep{nguyen-nguyen-2020-phobert} là mô hình đơn ngữ dựa trên RoBERTa được tiền huấn luyện trên văn bản đã tách từ tiếng Việt bằng RDRSegmenter, đạt kết quả vượt trội trên nhiều tác vụ xử lý tiếng Việt. Ở hướng đa ngôn ngữ không cần tách từ, XLM-RoBERTa \citep{conneau-etal-2020-unsupervised} sử dụng bộ tách từ SentencePiece trên văn bản thô ở mức âm tiết, giúp tránh phụ thuộc vào công cụ tách từ bên ngoài.
+
+\paragraph{Bộ dữ liệu và hướng tiếp cận LLM.}
+\citet{truong-etal-2021-covid} công bố bộ dữ liệu PhoNER\_COVID19 gồm các bản tin dịch tễ tiếng Việt với 10 loại thực thể chuyên miền. Gần đây, các mô hình ngôn ngữ lớn được khai thác cho nhận dạng thực thể thông qua cơ chế học trong ngữ cảnh (zero-shot và few-shot), cho khả năng tổng quát hóa tốt với từ vựng mới nhưng thường gặp khó khăn trong việc tuân thủ ranh giới thực thể nghiêm ngặt so với các mô hình tinh chỉnh trực tiếp.
+
+\section{Phương pháp}
+\label{sec:method}
+
+\subsection{Pipeline dữ liệu chuẩn hóa dùng chung}
+Để đảm bảo tính công bằng giữa ba nhánh, toàn bộ mô hình sử dụng chung dữ liệu đầu ra từ \texttt{scripts/download\_data.py} và \texttt{src/data\_loader/conll\_dataset.py} ở cả hai cấp độ từ (nối âm tiết bằng dấu gạch dưới) và âm tiết: chuẩn hóa Unicode về dạng dựng sẵn NFC; chuyển đổi sơ đồ IOB1 sang IOB2 bảo đảm không có chuyển tiếp vi phạm trên cả ba tập dữ liệu; định dạng CoNLL hai cột phân cách bằng Tab; và xây dựng từ điển từ, ký tự và nhãn duy nhất trên tập huấn luyện để tránh rò rỉ dữ liệu. Về mặt lý thuyết, 10 loại thực thể tạo thành 21 nhãn IOB2 tính cả nhãn \texttt{O}; do nhãn \texttt{I-GENDER} không xuất hiện trong tập dữ liệu nên từ điển nhãn thực tế khi huấn luyện từ đầu của BiLSTM-CRF gồm 20 nhãn, trong khi kiến trúc \texttt{TransformerNER} giữ không gian đầu ra chuẩn 21 nhãn.
+
+\subsection{BiLSTM-CRF tự cài đặt từ đầu}
+Kiến trúc \texttt{BiLSTMCRF} (\texttt{src/models/bilstm\_crf/}, Hình~\ref{fig:architecture} trái) gồm 4.244.814 tham số (khoảng 4.24M). Mỗi từ $w_t$ được biểu diễn bằng vector nhúng từ $e^{\text{word}}_t \in \mathbb{R}^{300}$ khởi tạo ngẫu nhiên đồng đều $\mathcal{U}(-\sqrt{3/d}, +\sqrt{3/d})$, kết hợp Word Dropout ($p=0.05$) thay thế ngẫu nhiên token bằng \texttt{<UNK>}, ghép với vector ký tự $e^{\text{char}}_t \in \mathbb{R}^{50}$ trích xuất từ Char-CNN (nhúng ký tự 30 chiều, 50 bộ lọc cửa sổ $k=3$, dropout $0.5$). Để tránh rò rỉ giá trị bias tại các vị trí đệm, cài đặt gán giá trị $-10^9$ lên vị trí đệm trước phép max-pooling theo chiều ký tự. Chuỗi vector $x_t \in \mathbb{R}^{350}$ qua lớp Dropout và tầng BiLSTM 2 lớp (kích thước ẩn 256 mỗi chiều, tổng 512) được chiếu tuyến tính sang ma trận điểm phát xạ $P \in \mathbb{R}^{T \times K}$.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig_architecture.png}
+\caption{Sơ đồ kiến trúc tổng quan của hai nhánh học sâu: BiLSTM-CRF tự cài đặt (trái) và TransformerNER với cơ chế đồng bộ subword đầu tiên (phải).}
+\label{fig:architecture}
+\end{figure*}
+
+Tầng Linear-Chain CRF tự cài đặt học ma trận chuyển tiếp $A \in \mathbb{R}^{K \times K}$ cùng hai vector biên $A_{\text{start}}, A_{\text{end}}$ và tính điểm cho chuỗi nhãn $y$:
+\begin{equation}
+    s(X, y) = A_{\text{start}}[y_1] + \sum_{t=1}^{T} P_{t, y_t} + \sum_{t=2}^{T} A_{y_{t-1}, y_t} + A_{\text{end}}[y_T]
+\end{equation}
+Hàm phân hoạch $\log Z(X)$ được tính chính xác bằng thuật toán Forward trong không gian Log-Sum-Exp có che mặt nạ đệm, tối thiểu hóa hàm mất mát $\mathcal{L}_{\text{CRF}} = \log Z(X) - s(X, y^*)$, và giải mã bằng thuật toán Viterbi. Hệ thống hỗ trợ tùy chọn \texttt{constrain\_bio=True} áp mức phạt $-10^4$ lên chuyển tiếp vi phạm IOB2 cùng biến thể Char-BiLSTM cho thí nghiệm ablation. Bộ 27 kiểm thử đơn vị (bao gồm đối chiếu Forward và Viterbi với vét cạn $K^T$ đạt sai số nhỏ hơn $10^{-4}$) đạt 100\%.
+
+\subsection{Mô hình ngôn ngữ tiền huấn luyện}
+Nhóm xây dựng lớp \texttt{TransformerNER} (\texttt{src/models/pretrained/transformer\_ner.py}, Hình~\ref{fig:architecture} phải) cho hai mô hình tiền huấn luyện là PhoBERT (\texttt{vinai/phobert-base-v2}, tách từ BPE) và XLM-RoBERTa (\texttt{xlm-roberta-base}, tách từ SentencePiece). Khi một token CoNLL gốc bị tách thành nhiều subword, module \texttt{token\_alignment.py} lưu chỉ số của subword đầu tiên vào \texttt{first\_subword\_idx} và gán \texttt{IGNORE\_INDEX=-100} cho các subword phụ còn lại. Tại tầng đầu ra của backbone, biểu diễn phát xạ cấp độ từ được trích xuất bằng phép \texttt{torch.gather}:
+\begin{equation}
+\begin{aligned}
+    E_{\text{word}} = \text{gather}\big(&L_{\text{sub}},\, \text{dim}=1, \\
+    &\text{index}=\texttt{first\_subword\_idx}\big)
+\end{aligned}
+\end{equation}
+Từ $E_{\text{word}}$, mô hình hỗ trợ cả hai nhánh giải mã: Linear Head với hàm mất mát Cross-Entropy có che mặt nạ và Linear-Chain CRF dùng chung lớp CRF có ràng buộc IOB2. Quá trình huấn luyện sử dụng tối ưu hóa phân tầng với tốc độ học nhỏ cho backbone ($\{2, 3, 5\}\times 10^{-5}$) và tốc độ học $10^{-3}$ cho tầng phân loại hoặc CRF, miễn trừ weight decay cho tham số bias và LayerNorm. Bộ 8 kiểm thử đơn vị của nhánh này đạt 100\%.
+
+\subsection{Phân loại thực thể bằng LLM}
+Ở nhánh thứ ba (\texttt{src/llm\_experiments/}), nhóm thiết kế prompt bám sát quy ước gán nhãn PhoNER\_COVID19 cho từng loại thực thể: tách phần mã sau chữ bệnh nhân cho \texttt{PATIENT\_ID}; phân biệt \texttt{ORGANIZATION} và \texttt{LOCATION} đối với bệnh viện theo vai trò chủ ngữ hành động hay địa điểm; loại trừ tên virus và phương pháp điều trị khỏi \texttt{SYMPTOM\_AND\_DISEASE}. Ở chế độ few-shot, prompt bổ sung 4 ví dụ minh họa chuẩn JSON kèm trường ngữ cảnh ngắn nhằm khử nhập nhằng cho các thực thể dễ lặp lại như tuổi, ngày tháng và mã bệnh nhân. Đầu ra JSON được \texttt{parser.py} ánh xạ ngược về chuỗi nhãn IOB2 khớp chính xác token gốc theo lô 10 câu mỗi lượt gọi.
+
+\subsection{Minh bạch phần tự cài đặt, thư viện và Web Demo}
+Nhóm tự cài đặt toàn bộ pipeline tiền xử lý dữ liệu CoNLL và thống kê khám phá dữ liệu; kiến trúc BiLSTM-CRF (Char-CNN, Char-BiLSTM, Forward và Viterbi CRF); module \texttt{TransformerNER} và đồng bộ nhãn subword; bộ prompt, parser và script phân tích lỗi ở cấp độ thực thể; cùng ứng dụng Web Demo Streamlit (\texttt{app/app.py}) cho phép chạy song song cả ba nhánh mô hình. Các thư viện và trọng số sử dụng lại gồm PyTorch, HuggingFace \texttt{transformers} (trọng số \texttt{vinai/phobert-base-v2} và \texttt{xlm-roberta-base}), \texttt{seqeval} cho chuẩn đánh giá chung, Weights \& Biases để ghi nhận thí nghiệm, và Gemini API.
+
+\section{Thực nghiệm}
+\label{sec:experiments}
+
+\subsection{Bộ dữ liệu và Thiết lập huấn luyện}
+Bảng~\ref{tab:dataset_stats} tổng hợp thống kê chi tiết bộ dữ liệu PhoNER\_COVID19 sau chuẩn hóa. Tập từ vựng huấn luyện ở mức từ gồm 4.671 từ duy nhất (viết thường), với phân vị độ dài câu p95 là 50.0 ở tập huấn luyện và 55.0 ở tập kiểm thử. Một entity span được xếp vào nhóm ngoài từ vựng (OOV) nếu chứa ít nhất một token chưa xuất hiện trong tập huấn luyện: tỷ lệ thực thể OOV trên tập kiểm thử là 11.84\% ở mức từ (1.389 trên 11.735 thực thể) và 7.35\% ở mức âm tiết (863 trên 11.735 thực thể).
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Tập} & \textbf{Số câu} & \textbf{Token (Word)} & \textbf{Token (Syl.)} & \textbf{Thực thể} & \textbf{OOV (Word / Syl.)} \\
+\midrule
+Train & 5.027 & 132.511 & 167.541 & 15.767 & 0.00\% / 0.00\% \\
+Dev & 2.000 & 56.283 & 71.325 & 7.478 & - \\
+Test & 3.000 & 85.678 & 108.354 & 11.735 & 11.84\% / 7.35\% \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Thống kê bộ dữ liệu PhoNER\_COVID19 sau chuẩn hóa ở hai cấp độ biểu diễn.}
+\label{tab:dataset_stats}
+\end{table}
+
+\paragraph{Siêu tham số, phần cứng và quy chuẩn đo.}
+Tất cả các mô hình huấn luyện cố định hạt giống ngẫu nhiên \texttt{seed=42}, ghi nhận đồng bộ 25 lượt chạy trên Weights \& Biases và đánh giá theo chuẩn Strict IOB2 của \texttt{seqeval}:
+\begin{itemize}
+    \item BiLSTM-CRF (GPU NVIDIA RTX 4060 Laptop): kích thước lô 32, bộ tối ưu Adam với tốc độ học $10^{-3}$, cắt gradient 5.0, tối đa 50 epoch, dừng sớm với patience 7.
+    \item PhoBERT và XLM-RoBERTa (GPU Kaggle T4): kích thước lô 16 kèm tích lũy gradient 2 bước (tương đương 32), độ dài tối đa 256 subword, AdamW (tốc độ học backbone $\in \{2,3,5\}\times 10^{-5}$, head $10^{-3}$, weight decay $0.01$, khởi động tuyến tính 10\%), tối đa 15 epoch, dừng sớm với patience 4.
+    \item LLM (Gemini API): Gemini 3.5 Flash Lite, đánh giá toàn bộ 3.000 câu kiểm thử ở cả hai chế độ zero-shot và few-shot với kích thước lô 10.
+\end{itemize}
+
+\subsection{Kết quả so sánh tổng quan}
+Bảng~\ref{tab:main_results} và Hình~\ref{fig:overall_f1} tổng hợp hiệu năng, số tham số, thời gian huấn luyện và độ trễ suy luận trung bình trên toàn bộ 3.000 câu kiểm thử. Cấu hình tốt nhất là \texttt{phobert\_word\_crf\_best} (134.42M tham số, huấn luyện 21 phút 25 giây) đạt \textbf{95.93\%} Test F1, \textbf{94.56\%} Macro-F1 và \textbf{92.54\%} OOV-F1. Ở nhánh đa ngôn ngữ, \texttt{xlmr\_syllable\_crf} (277.47M tham số, 32 phút 14 giây) đạt 95.51\% Test F1. BiLSTM-CRF (\texttt{bilstm\_dropout\_05}) chỉ dùng 4.24M tham số (nhỏ hơn PhoBERT khoảng 31.7 lần và XLM-R khoảng 65.4 lần), đạt 92.63\% Test F1 với độ trễ thấp nhất là \textbf{3.11 ms/câu}. Trong khi đó, LLM Few-shot đạt 89.55\% và Zero-shot đạt 88.91\%, nổi bật ở khả năng xử lý từ lạ với 87.56\% OOV-F1 (cao hơn BiLSTM-CRF 6.73 điểm).
+
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccccccrr}
+\toprule
+\textbf{Mô hình} & \textbf{Kiến trúc / Cấp độ} & \textbf{Dev F1} & \textbf{Test P} & \textbf{Test R} & \textbf{Test F1} & \textbf{Macro F1} & \textbf{In-Vocab} & \textbf{OOV F1} & \textbf{Params} & \textbf{Train} & \textbf{Latency (ms)} \\
+\midrule
+\texttt{phobert\_word\_crf\_best} & PhoBERT (Word + CRF) & \textbf{96.30} & \textbf{95.87} & \textbf{95.99} & \textbf{95.93} & \textbf{94.56} & \textbf{96.39} & \textbf{92.54} & 134.42M & 21m25s & 8.20 \\
+\texttt{xlmr\_syllable\_crf} & XLM-R (Syllable + CRF) & 95.93 & 95.38 & 95.63 & 95.51 & 93.96 & 95.79 & 91.94 & 277.47M & 32m14s & 11.33 \\
+\texttt{xlmr\_syllable\_linear} & XLM-R (Syllable + Linear) & 95.81 & 94.94 & 95.36 & 95.14 & 93.59 & 95.36 & 92.44 & 277.47M & 28m41s & 10.31 \\
+\texttt{bilstm\_dropout\_05} & BiLSTM-CRF (Word + CNN) & 93.20 & 93.05 & 92.20 & 92.63 & 89.32 & 94.13 & 80.83 & \textbf{4.24M} & - & \textbf{3.11} \\
+\texttt{llm\_fewshot\_full} & Gemini 3.5 Few-shot (Word) & - & 89.04 & 90.07 & 89.55 & 86.05 & 89.81 & 87.56 & - & - & 415.65 \\
+\texttt{llm\_zeroshot\_full} & Gemini 3.5 Zero-shot (Word) & - & 88.92 & 88.90 & 88.91 & 86.05 & 89.17 & 86.90 & - & - & 803.51 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Bảng tổng hợp các mô hình đại diện của 3 trường phái trên toàn bộ 3.000 câu kiểm thử (đơn vị F1: \%).}
+\label{tab:main_results}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_overall_f1_oov.png}
+\caption{So sánh Test Micro-F1 và OOV F1 giữa các cấu hình thuộc 3 trường phái trên toàn bộ 3.000 câu kiểm thử.}
+\label{fig:overall_f1}
+\end{figure*}
+
+\section{Phân tích và Thảo luận}
+\label{sec:analysis}
+
+\subsection{Phân tích Ablation}
+
+\paragraph{Nhánh BiLSTM-CRF.}
+Bảng~\ref{tab:ablation_bilstm} tổng hợp 7 biến thể đối chứng của BiLSTM-CRF trên tập kiểm thử:
+\begin{itemize}
+    \item Tác động của đặc trưng ký tự: khi loại bỏ tầng mã hóa ký tự (\texttt{bilstm\_no\_char}), Test F1 giảm từ 92.63\% xuống 90.64\%, còn OOV F1 sụt mạnh xuống 71.33\% (giảm 9.50 điểm so với \texttt{bilstm\_dropout\_05}). Thay Char-CNN bằng Char-BiLSTM (\texttt{bilstm\_char\_bilstm}) giữ ổn định 92.24\% và nâng OOV F1 ở mức từ lên 81.34\%.
+    \item Tác động của tầng CRF và cấp độ âm tiết: thay CRF bằng Softmax độc lập (\texttt{bilstm\_no\_crf}) làm Test F1 giảm từ 92.20\% xuống 91.63\% do phát sinh lỗi chuyển tiếp BIO. Khi chuyển sang mức âm tiết (\texttt{bilstm\_syllable}, với 863 thực thể OOV), mô hình đạt OOV F1 cao nhất nhánh là 82.33\% và Test F1 đạt 92.41\%.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Cấu hình BiLSTM} & \textbf{Dev F1} & \textbf{Test F1} & \textbf{Macro F1} & \textbf{In-Vocab} & \textbf{OOV F1} \\
+\midrule
+\texttt{bilstm\_dropout\_05} & 93.20 & \textbf{92.63} & 89.32 & \textbf{94.13} & 80.83 \\
+\texttt{bilstm\_syllable} & \textbf{93.21} & 92.41 & 89.21 & 93.16 & \textbf{82.33} \\
+\texttt{bilstm\_word\_baseline} & 93.07 & 92.31 & \textbf{89.40} & 93.90 & 80.03 \\
+\texttt{bilstm\_char\_bilstm} & 93.14 & 92.24 & 88.55 & 93.62 & 81.34 \\
+\texttt{bilstm\_crf} & 93.17 & 92.20 & 88.80 & 93.97 & 78.04 \\
+\texttt{bilstm\_no\_crf} & 92.49 & 91.63 & 88.06 & 93.38 & 77.78 \\
+\texttt{bilstm\_no\_char} & 91.99 & 90.64 & 85.33 & 92.88 & 71.33 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Kết quả thí nghiệm Ablation và tinh chỉnh nhánh BiLSTM-CRF trên tập kiểm thử (đơn vị: \%).}
+\label{tab:ablation_bilstm}
+\end{table}
+
+\paragraph{Nhánh Pretrained Transformer.}
+Các lượt chạy đối chứng trên PhoBERT và XLM-RoBERTa cho thấy ba quy luật nhất quán:
+\begin{itemize}
+    \item Tinh chỉnh toàn mạng là bắt buộc: khi đóng băng backbone PhoBERT (\texttt{phobert\_word\_frozen}), Test F1 giảm mạnh từ 95.93\% xuống còn 86.37\%, Macro-F1 giảm còn 81.91\% và OOV F1 còn 79.78\%.
+    \item Tác động của tầng CRF và tốc độ học: bổ sung CRF giúp cải thiện ổn định trên cả PhoBERT (95.93\% và 95.80\% so với 95.53\% của \texttt{phobert\_word\_linear}) lẫn XLM-RoBERTa mức âm tiết (95.51\% so với 95.14\%). Ở nhánh tinh chỉnh siêu tham số Linear, cấu hình \texttt{lr=5e-5, dropout=0.2} đạt Macro-F1 cao nhất toàn bộ thí nghiệm là 94.60\% (Test F1 95.67\%).
+    \item Đơn ngữ và đa ngữ, mức từ và mức âm tiết: PhoBERT mức từ vượt trội XLM-RoBERTa mức âm tiết (95.93\% so với 95.51\%) với số tham số chỉ bằng gần một nửa và tốc độ suy luận nhanh hơn (8.20 ms so với 11.33 ms). Ngược lại, khi đưa dữ liệu mức từ có dấu gạch dưới vào XLM-RoBERTa (\texttt{xlmr\_word\_linear}), Test F1 giảm xuống 94.82\% và OOV F1 giảm còn 90.00\%, khẳng định bộ tách từ SentencePiece của XLM-RoBERTa phù hợp hơn với văn bản âm tiết tự nhiên.
+\end{itemize}
+
+\subsection{Hiệu năng theo từng loại thực thể}
+Bảng~\ref{tab:per_entity} và Hình~\ref{fig:per_entity} trình bày chi tiết F1 trên 10 loại thực thể. Các lớp có cấu trúc định dạng rõ ràng như \texttt{PATIENT\_ID}, \texttt{DATE}, \texttt{AGE} và \texttt{TRANSPORTATION} đều đạt 97\% tới gần 99\% ở hai mô hình Transformer. Khoảng cách lớn nhất giữa PhoBERT và BiLSTM-CRF nằm ở các lớp giàu từ mới hoặc phụ thuộc ngữ cảnh sâu như \texttt{JOB} (79.66\% so với 65.06\%, chênh +14.60 điểm), \texttt{NAME} (95.94\% so với 87.22\%, chênh +8.72 điểm) và \texttt{ORGANIZATION} (91.07\% so với 84.97\%). Trong khi đó, LLM đạt kết quả rất cạnh tranh ở \texttt{PATIENT\_ID} (97.88\%), \texttt{TRANSPORTATION} (96.86\%) và \texttt{SYMPTOM\_AND\_DISEASE} (87.51\% ở zero-shot, vượt BiLSTM-CRF 84.18\%), nhưng kém hơn ở \texttt{JOB} (58.93\%) và \texttt{ORGANIZATION} (77.31\%).
+
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrccccc}
+\toprule
+\textbf{Loại thực thể} & \textbf{Support} & \textbf{PhoBERT-CRF (best)} & \textbf{XLM-R-CRF (Syl.)} & \textbf{BiLSTM-CRF (best)} & \textbf{LLM Few-shot} & \textbf{LLM Zero-shot} \\
+\midrule
+\texttt{AGE} & 582 & \textbf{98.55} & 98.04 & 96.37 & 83.74 & 88.79 \\
+\texttt{DATE} & 1.654 & \textbf{98.94} & 98.86 & 98.04 & 93.54 & 93.84 \\
+\texttt{GENDER} & 462 & \textbf{97.62} & 96.58 & 95.27 & 89.12 & 88.00 \\
+\texttt{JOB} & 173 & \textbf{79.66} & 79.65 & 65.06 & 58.93 & 59.94 \\
+\texttt{LOCATION} & 4.441 & \textbf{95.79} & 95.54 & 92.49 & 89.18 & 86.98 \\
+\texttt{NAME} & 318 & \textbf{95.94} & 95.09 & 87.22 & 87.34 & 86.57 \\
+\texttt{ORGANIZATION} & 771 & \textbf{91.07} & 90.31 & 84.97 & 77.31 & 74.69 \\
+\texttt{PATIENT\_ID} & 2.005 & \textbf{98.58} & 98.33 & 97.42 & 97.80 & 97.88 \\
+\texttt{SYMPTOM\_AND\_DISEASE} & 1.136 & \textbf{90.70} & 89.28 & 84.18 & 86.66 & 87.51 \\
+\texttt{TRANSPORTATION} & 193 & \textbf{98.71} & 97.93 & 92.23 & 96.86 & 96.32 \\
+\midrule
+\textbf{Macro-F1} & 11.735 & \textbf{94.56} & 93.96 & 89.32 & 86.05 & 86.05 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{So sánh F1 (\%) theo từng loại thực thể giữa 3 trường phái trên toàn bộ 3.000 câu kiểm thử.}
+\label{tab:per_entity}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_per_entity_f1.png}
+\caption{Hiệu năng F1 (\%) theo từng loại thực thể của các mô hình đại diện thuộc 3 trường phái trên tập kiểm thử.}
+\label{fig:per_entity}
+\end{figure*}
+
+\subsection{Phân tích lỗi thực thể trên cả 3 nhánh}
+Bảng~\ref{tab:span_errors} và Hình~\ref{fig:span_errors} phân rã toàn bộ các sự kiện lỗi trên 11.735 thực thể chuẩn của tập kiểm thử cho cả năm cấu hình đại diện. Tổng số lỗi giảm mạnh từ 1.947 (LLM Zero-shot) và 1.851 (LLM Few-shot) xuống còn 1.244 ở BiLSTM-CRF, 747 ở XLM-R-CRF và thấp nhất là 667 ở PhoBERT-CRF (chỉ bằng khoảng 36\% số lỗi của LLM Few-shot).
+
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Loại lỗi (trên 11.735 thực thể chuẩn)} & \textbf{PhoBERT-CRF (best)} & \textbf{XLM-R-CRF (Syl.)} & \textbf{BiLSTM-CRF (best)} & \textbf{LLM Few-shot} & \textbf{LLM Zero-shot} \\
+\midrule
+Khớp hoàn toàn & \textbf{11.265} & 11.222 & 10.820 & 10.570 & 10.432 \\
+Lệch biên & \textbf{192} & 211 & 327 & 423 & 437 \\
+Sai nhãn & \textbf{78} & 81 & 111 & 136 & 154 \\
+Lệch biên và sai nhãn & 18 & \textbf{17} & 41 & 56 & 65 \\
+Bỏ sót thực thể & \textbf{182} & 204 & 436 & 550 & 647 \\
+Đoán thừa & \textbf{197} & 234 & 329 & 686 & 644 \\
+\midrule
+\textbf{Tổng số sự kiện lỗi} & \textbf{667} & 747 & 1.244 & 1.851 & 1.947 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Thống kê phân loại lỗi ở cấp độ thực thể của cả 3 nhánh mô hình trên 3.000 câu kiểm thử.}
+\label{tab:span_errors}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_llm_errors.png}
+\caption{So sánh phân bố 5 nhóm lỗi thực thể giữa các đại diện của 3 trường phái trên 3.000 câu kiểm thử.}
+\label{fig:span_errors}
+\end{figure}
+
+Hai phát hiện đáng chú ý từ bảng phân tích lỗi:
+\begin{enumerate}
+    \item BiLSTM-CRF mắc lỗi bỏ sót cao hơn hẳn hai mô hình Transformer (436 so với 182 và 204), chủ yếu do không nhận diện được các thực thể chứa từ ngoài từ điển.
+    \item LLM dù có OOV F1 tốt hơn BiLSTM-CRF nhưng lại bị kéo giảm điểm tổng do hai nguồn lỗi lớn nhất là đoán thừa thực thể (686 lỗi ở few-shot và 644 ở zero-shot, cao gấp hơn 3 lần PhoBERT) và lệch biên (423 và 437 lỗi). Bổ sung ví dụ few-shot giúp LLM giảm 97 lỗi bỏ sót (từ 647 xuống 550), cải thiện rõ \texttt{ORGANIZATION} (từ 74.69\% lên 77.31\%) và \texttt{LOCATION} (từ 86.98\% lên 89.18\%), đồng thời giảm thời gian trễ trung bình gần một nửa (415.65 ms so với 803.51 ms).
+\end{enumerate}
+
+\subsection{Ví dụ đầu ra tốt và phân tích lỗi định tính}
+Bảng~\ref{tab:qualitative} minh họa một ví dụ đầu ra tốt cùng ba mẫu lỗi điển hình trên tập kiểm thử PhoNER\_COVID19: nhận diện chính xác đồng thời nhiều loại thực thể khác nhau trong câu dịch tễ, lỗi cắt ngắn ranh giới cụm mô tả bệnh lý dài, lỗi nhầm lẫn ngữ nghĩa giữa tổ chức và địa điểm đối với tên bệnh viện, và lỗi đoán thừa với danh từ nghề nghiệp chung chung không gắn quy ước gán nhãn.
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{p{2.2cm}p{5.6cm}p{3.4cm}p{3.4cm}}
+\toprule
+\textbf{Trường hợp} & \textbf{Đoạn trích câu kiểm thử (mức từ)} & \textbf{Nhãn chuẩn (Gold)} & \textbf{Dự đoán hệ thống} \\
+\midrule
+Đầu ra tốt (khớp đủ) & ``Bệnh\_nhân 91 đang điều\_trị tại Bệnh\_viện Chợ\_Rẫy ở TP.HCM từ ngày 18/03/2020 .'' & \texttt{91} (\texttt{PATIENT\_ID}), \texttt{Bệnh\_viện Chợ\_Rẫy} (\texttt{LOC}), \texttt{TP.HCM} (\texttt{LOC}), \texttt{18/03/2020} (\texttt{DATE}) & Khớp hoàn toàn cả 4 thực thể ở PhoBERT-CRF và BiLSTM-CRF \\
+Lệch biên (cắt ngắn) & ``...bệnh\_nhân viêm phổi nặng trên 10 năm , tràn khí màng phổi đã dẫn\_lưu .'' & \texttt{tràn khí màng phổi đã dẫn\_lưu} (\texttt{SYMPTOM}) & LLM: \texttt{tràn khí màng phổi} (\texttt{SYMPTOM}) \\
+Sai nhãn (\texttt{ORG} vs \texttt{LOC}) & ``...được chuyển sang Khoa\_Y học Nhiệt\_đới của Bệnh\_viện Đà\_Nẵng lúc 23h30...'' & \texttt{Bệnh\_viện Đà\_Nẵng} (\texttt{ORGANIZATION}) & LLM: \texttt{Bệnh\_viện Đà\_Nẵng} (\texttt{LOCATION}) \\
+Đoán thừa (bắt thừa) & ``...Bệnh\_nhân này là công\_nhân làm\_việc ở Công\_ty Samsung tại huyện Yên\_Phong...'' & \texttt{công\_nhân} (\texttt{O}), \texttt{Công\_ty Samsung} (\texttt{ORG}) & LLM: \texttt{công\_nhân} (\texttt{JOB}), \texttt{Công\_ty Samsung} (\texttt{ORG}) \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Ví dụ đầu ra tốt và các lỗi điển hình trên tập kiểm thử PhoNER\_COVID19.}
+\label{tab:qualitative}
+\end{table*}
+
+\section{Kết luận}
+\label{sec:conclusion}
+
+Nhóm đã cài đặt, huấn luyện và đối chiếu toàn diện ba hướng tiếp cận cho bài toán nhận dạng thực thể có tên tiếng Việt trên toàn bộ 3.000 câu kiểm thử của PhoNER\_COVID19. Mô hình \texttt{phobert\_word\_crf\_best} đạt hiệu năng cao nhất ở mức 95.93\% Micro-F1, 94.56\% Macro-F1 và 92.54\% OOV-F1 với chỉ 667 sự kiện lỗi, phù hợp làm mô hình chính xác nhất. Kiến trúc BiLSTM-CRF tự cài đặt đạt 92.63\% Micro-F1 với kích thước gọn nhẹ nhất (4.24M tham số) và độ trễ thấp nhất (3.11 ms/câu), phù hợp cho môi trường tài nguyên hạn chế. Trong khi đó, LLM (89.55\% ở few-shot và 88.91\% ở zero-shot) thể hiện ưu thế không cần huấn luyện và tổng quát hóa từ lạ tốt hơn BiLSTM-CRF (87.56\% so với 80.83\%), nhưng cần tinh chỉnh nhẹ hoặc kiểm soát biên chặt chẽ hơn để giảm lỗi đoán thừa và lệch ranh giới.
+
+% =========================================================================
+% CÁC MỤC NGOÀI GIỚI HẠN 8 TRANG
+% =========================================================================
+
+\section*{Giới hạn}
+\begin{itemize}
+    \item Phạm vi miền dữ liệu: PhoNER\_COVID19 tập trung vào bản tin dịch tễ với phân bố nhãn mất cân bằng (lớp \texttt{JOB} chỉ có 173 mẫu kiểm thử), chưa phản ánh đầy đủ hiệu năng trên văn bản đa miền hoặc mạng xã hội.
+    \item Đánh giá một hạt giống ngẫu nhiên: các thử nghiệm hiện chạy trên một hạt giống cố định (\texttt{seed=42}); việc lặp lại trên nhiều hạt giống sẽ giúp báo cáo thêm khoảng tin cậy thống kê.
+    \item Phụ thuộc tách từ: các biến thể PhoBERT và BiLSTM mức từ phụ thuộc vào chất lượng tách từ đầu vào; lỗi tách từ ở tên riêng hoặc thuật ngữ mới có thể lan truyền sang bước gán nhãn.
+\end{itemize}
+
+\section*{Đóng góp của thành viên và Khai báo công cụ AI}
+\begin{itemize}
+    \item Nguyễn Minh Huy (24022356, đóng góp 33\%): xây dựng pipeline chuẩn hóa dữ liệu CoNLL và phân tích dữ liệu; tự cài đặt hoàn chỉnh kiến trúc BiLSTM-CRF (Char-CNN, Char-BiLSTM, CRF Forward và Viterbi), 27 kiểm thử đơn vị và thực hiện 9 cấu hình thí nghiệm trên Weights \& Biases.
+    \item Nguyễn Công Anh (24022254, đóng góp 34\%): xây dựng mô hình \texttt{TransformerNER} (đồng bộ nhãn subword đầu tiên, Linear và CRF, tối ưu hóa phân tầng), chuẩn hóa hạ tầng đánh giá chung \texttt{seqeval} và phân tách OOV, 8 kiểm thử đơn vị và thực hiện các cấu hình thực nghiệm PhoBERT, XLM-RoBERTa trên Weights \& Biases.
+    \item Nguyễn Hoàng Công (24022272, đóng góp 33\%): thiết kế prompt và parser cho nhánh LLM, chạy thực nghiệm đánh giá cả hai chế độ zero-shot và few-shot trên toàn bộ 3.000 câu kiểm thử, phân tích lỗi thực thể, xây dựng Web Demo Streamlit và tổng hợp báo cáo ACL.
+    \item Khai báo công cụ AI: nhóm sử dụng công cụ AI hỗ trợ viết script trực quan hóa biểu đồ, gỡ lỗi phụ trợ và định dạng khung báo cáo LaTeX theo chuẩn ACL; toàn bộ kiến trúc cốt lõi, mã nguồn kiểm thử, siêu tham số và kết quả thực nghiệm đều do các thành viên trực tiếp triển khai, vận hành và kiểm chứng.
+\end{itemize}
+
+\bibliography{custom}
+
+\appendix
+\section{Phụ lục: Chi tiết mẫu Prompt LLM và Siêu tham số}
+\label{sec:appendix}
+
+\paragraph{Tóm tắt mẫu Prompt Few-shot cho LLM.}
+Prompt hệ thống định nghĩa rõ quy ước cho 10 nhãn PhoNER\_COVID19: \texttt{PATIENT\_ID} chỉ lấy phần mã số sau chữ bệnh nhân; \texttt{NAME} không lấy danh xưng; \texttt{AGE} chỉ lấy con số (hoặc kèm tháng, ngày); \texttt{LOCATION} kèm từ loại hành chính; \texttt{ORGANIZATION} phân biệt bệnh viện là tổ chức khi làm chủ ngữ hoặc kèm chức vụ; \texttt{SYMPTOM\_AND\_DISEASE} loại trừ tên virus và phương pháp điều trị; và yêu cầu trả về duy nhất mảng JSON hợp lệ kèm trường \texttt{context} cho thực thể ngắn. Một ví dụ minh họa trong prompt:
+\begin{quote}
+\scriptsize\ttfamily
+Input: "Ngày 19/3 , bệnh nhân 110 ( nữ , du học sinh tại Mỹ ) về Hà Nội trên chuyến bay JL751 ... điều trị tại Bệnh viện Bạch Mai ." \\
+Output: [\{"entity":"19/3","label":"DATE"\}, \{"entity":"110","label":"PATIENT\_ID"\}, \{"entity":"nữ","label":"GENDER"\}, \{"entity":"du học sinh","label":"JOB"\}, \{"entity":"Mỹ","label":"LOCATION"\}, \{"entity":"Hà Nội","label":"LOCATION"\}, \{"entity":"JL751","label":"TRANSPORTATION"\}, \{"entity":"Bệnh viện Bạch Mai","label":"LOCATION"\}]
+\end{quote}
+
+\begin{table}[h]
+\centering
+\scriptsize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lll}
+\toprule
+\textbf{Siêu tham số} & \textbf{BiLSTM-CRF} & \textbf{PhoBERT / XLM-R} \\
+\midrule
+Bộ tối ưu & Adam & AdamW (4 nhóm tham số) \\
+Tốc độ học & $10^{-3}$ & Backbone $\{2,3,5\}\times 10^{-5}$, Head $10^{-3}$ \\
+Kích thước lô & 32 & 16 (tích lũy 2 bước thành 32) \\
+Dropout & 0.33 (char 0.5, word 0.05) & 0.1 \\
+Số epoch / Patience & 50 / 7 & 15 / 4 \\
+Cắt gradient & 5.0 & 1.0 \\
+Độ dài chuỗi tối đa & Đệm động theo lô & 256 subword tokens \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Tổng hợp siêu tham số huấn luyện của hai nhánh học sâu.}
+\label{tab:hyperparams}
+\end{table}
+
+\end{document}

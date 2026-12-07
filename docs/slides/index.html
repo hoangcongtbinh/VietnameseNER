@@ -63,16 +63,17 @@
     .stage {
       position: fixed;
       inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      overflow: hidden;
       background-color: #FFFFFF;
     }
 
     .deck-viewport {
-      position: relative;
+      position: absolute;
+      top: 50%;
+      left: 50%;
       width: var(--slide-w);
       height: var(--slide-h);
+      transform: translate(-50%, -50%) scale(1);
       transform-origin: center center;
     }
 
@@ -189,6 +190,22 @@
 
     strong {
       color: var(--text-primary);
+    }
+
+    sup, sub {
+      font-size: 0.74em;
+      line-height: 0;
+      position: relative;
+      vertical-align: baseline;
+      font-weight: 600;
+    }
+
+    sup {
+      top: -0.4em;
+    }
+
+    sub {
+      bottom: -0.22em;
     }
 
     .num {
@@ -666,6 +683,15 @@
       border-radius: 8px;
       z-index: 100;
       font-size: 12px;
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .hud.hud-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
     }
 
     .hud button {
@@ -821,6 +847,9 @@
         background-color: #FFFFFF;
       }
       .deck-viewport {
+        position: static;
+        top: auto;
+        left: auto;
         transform: none !important;
         width: auto;
         height: auto;
@@ -847,7 +876,8 @@
       <div>
         <span class="title-org">Trường Đại học Công nghệ — ĐHQGHN &nbsp;|&nbsp; Báo cáo Đồ án Môn Học sâu</span>
         <h1 class="title-main">Nhận dạng Thực thể có tên Tiếng Việt trên Dữ liệu PhoNER_COVID19</h1>
-        <p class="title-sub">So sánh toàn diện 3 trường phái: BiLSTM-CRF tự cài đặt, Pretrained Transformer (PhoBERT &amp; XLM-RoBERTa) và LLM (Gemini 3.5 Flash Lite)</p>
+        <p class="title-sub">So sánh toàn diện 3 trường phái:<br> BiLSTM-CRF tự cài đặt, Pretrained Transformer (PhoBERT &amp; XLM-RoBERTa) và LLM (Gemini 3.5 Flash Lite)</p>
+
         <div class="title-divider"></div>
       </div>
 
@@ -936,7 +966,7 @@
         </div>
 
         <div class="callout">
-          <strong>Phát biểu bài toán:</strong> Cho chuỗi <em>T</em> đơn vị <code>X = (x₁, ..., x_T)</code> ở mức <strong>từ</strong> hoặc <strong>âm tiết</strong>, dự đoán chuỗi nhãn <code>Y = (y₁, ..., y_T)</code> theo chuẩn <strong>Strict IOB2</strong> (21 nhãn lý thuyết; 20 nhãn thực tế do <code>I-GENDER</code> không xuất hiện).
+          <strong>Phát biểu bài toán:</strong> Cho chuỗi <em>T</em> đơn vị <code>X = (x<sub>1</sub>, ..., x<sub>T</sub>)</code> ở mức <strong>từ</strong> hoặc <strong>âm tiết</strong>, dự đoán chuỗi nhãn <code>Y = (y<sub>1</sub>, ..., y<sub>T</sub>)</code> theo chuẩn <strong>Strict IOB2</strong> (21 nhãn lý thuyết; 20 nhãn thực tế do <code>I-GENDER</code> không xuất hiện).
         </div>
       </div>
 
@@ -967,7 +997,7 @@
               <li>Tự cài đặt hoàn chỉnh bằng PyTorch: <strong>Char-CNN</strong>, <strong>Char-BiLSTM</strong>, BiLSTM 2 tầng, Forward Log-Sum-Exp &amp; Viterbi CRF.</li>
               <li>Kích thước siêu gọn: <strong>4.24M tham số</strong>.</li>
               <li>Khảo sát <strong>9 cấu hình</strong> ablation/tuning trên W&amp;B.</li>
-              <li><strong>27 kiểm thử đơn vị đạt 100%</strong> (đối chiếu vét cạn <code>K^T</code> sai số &lt; <code>10⁻⁴</code>).</li>
+              <li><strong>27 kiểm thử đơn vị đạt 100%</strong> (đối chiếu vét cạn <code>K<sup>T</sup></code> sai số &lt; <code>10<sup>-4</sup></code>).</li>
             </ul>
           </div>
 
@@ -1126,17 +1156,17 @@
           <div class="flow-arrow">+</div>
           <div class="flow-box accent">
             <div class="fb-title">Char-CNN Encoder</div>
-            <div class="fb-sub">Char 30d → 50 filters (k=3)<br>Mask -10⁹ trước MaxPool</div>
+            <div class="fb-sub">Char 30d → 50 filters (k=3)<br>Mask -10<sup>9</sup> trước MaxPool</div>
           </div>
           <div class="flow-arrow">→</div>
           <div class="flow-box">
             <div class="fb-title">Concat + Dropout</div>
-            <div class="fb-sub">x_t ∈ ℝ³⁵⁰<br>Dropout 0.33 / 0.5</div>
+            <div class="fb-sub">x<sub>t</sub> ∈ ℝ<sup>350</sup><br>Dropout 0.33 / 0.5</div>
           </div>
           <div class="flow-arrow">→</div>
           <div class="flow-box">
             <div class="fb-title">2-Layer BiLSTM</div>
-            <div class="fb-sub">256 mỗi chiều (512d)<br>Linear → P ∈ ℝ^(T×K)</div>
+            <div class="fb-sub">256 mỗi chiều (512d)<br>Linear → P ∈ ℝ<sup>T×K</sup></div>
           </div>
           <div class="flow-arrow">→</div>
           <div class="flow-box dark">
@@ -1155,9 +1185,9 @@
           <div class="card card-accent-top">
             <h3>Chi tiết cài đặt kỹ thuật cốt lõi</h3>
             <ul>
-              <li><strong>Chống rò rỉ bias tại vị trí đệm:</strong> Gán <code>-10⁹</code> lên vị trí pad trước phép max-pooling của Char-CNN.</li>
+              <li><strong>Chống rò rỉ bias tại vị trí đệm:</strong> Gán <code>-10<sup>9</sup></code> lên vị trí pad trước phép max-pooling của Char-CNN.</li>
               <li><strong>Ổn định số học:</strong> Hàm phân hoạch <code>log Z(X)</code> tính bằng thuật toán Forward trong không gian <strong>Log-Sum-Exp</strong> có mặt nạ đệm.</li>
-              <li><strong>Ràng buộc chuyển tiếp IOB2:</strong> Tùy chọn <code>constrain_bio=True</code> áp mức phạt <code>-10⁴</code> lên mọi cặp chuyển tiếp bất hợp lệ (ví dụ <code>O → I-LOC</code>).</li>
+              <li><strong>Ràng buộc chuyển tiếp IOB2:</strong> Tùy chọn <code>constrain_bio=True</code> áp mức phạt <code>-10<sup>4</sup></code> lên mọi cặp chuyển tiếp bất hợp lệ (ví dụ <code>O → I-LOC</code>).</li>
               <li>Hỗ trợ biến thể <strong>Char-BiLSTM</strong> để đối chứng ablation đặc trưng ký tự.</li>
             </ul>
           </div>
@@ -1167,7 +1197,7 @@
             <ul>
               <li><strong>Tổng tham số:</strong> <code>4.244.814</code> (~4.24M, nhẹ hơn PhoBERT <strong>31.7×</strong> và XLM-R <strong>65.4×</strong>).</li>
               <li><strong>Huấn luyện:</strong> Adam (<code>lr=1e-3</code>), batch size 32, gradient clipping 5.0, tối đa 50 epoch, early stopping patience 7.</li>
-              <li><strong>Độ tin cậy cài đặt:</strong> 27 unit tests kiểm tra mask, gradient, đối chiếu Forward &amp; Viterbi với vét cạn toàn bộ <code>K^T</code> chuỗi đạt sai số <strong>&lt; 10⁻⁴</strong>.</li>
+              <li><strong>Độ tin cậy cài đặt:</strong> 27 unit tests kiểm tra mask, gradient, đối chiếu Forward &amp; Viterbi với vét cạn toàn bộ <code>K<sup>T</sup></code> chuỗi đạt sai số <strong>&lt; 10<sup>-4</sup></strong>.</li>
             </ul>
           </div>
         </div>
@@ -1221,17 +1251,17 @@
             <div class="flow-arrow">→</div>
             <div class="flow-box">
               <div class="fb-title">Subword Tokenizer</div>
-              <div class="fb-sub">[sub₁, sub₂, ...]</div>
+              <div class="fb-sub">[sub<sub>1</sub>, sub<sub>2</sub>, ...]</div>
             </div>
             <div class="flow-arrow">→</div>
             <div class="flow-box accent">
               <div class="fb-title">first_subword_idx</div>
-              <div class="fb-sub">Giữ sub₁ · Phụ gán -100</div>
+              <div class="fb-sub">Giữ sub<sub>1</sub> · Phụ gán -100</div>
             </div>
             <div class="flow-arrow">→</div>
             <div class="flow-box dark">
-              <div class="fb-title">torch.gather(L_sub)</div>
-              <div class="fb-sub">E_word ∈ ℝ^(B×T×K)</div>
+              <div class="fb-title">torch.gather(L<sub>sub</sub>)</div>
+              <div class="fb-sub">E<sub>word</sub> ∈ ℝ<sup>B×T×K</sup></div>
             </div>
             <div class="flow-arrow">→</div>
             <div class="flow-box">
@@ -1242,7 +1272,7 @@
         </div>
 
         <div class="callout">
-          <strong>Tối ưu hóa phân tầng (AdamW, 4 nhóm tham số):</strong> Backbone dùng tốc độ học nhỏ <code>{2, 3, 5}×10⁻⁵</code>, Head/CRF dùng <code>10⁻³</code>; miễn trừ <code>weight_decay=0.01</code> cho <code>bias</code> và <code>LayerNorm</code>; batch 16 × 2 bước tích lũy = 32, warmup tuyến tính 10%, max 256 subwords, 15 epoch (patience 4).
+          <strong>Tối ưu hóa phân tầng (AdamW, 4 nhóm tham số):</strong> Backbone dùng tốc độ học nhỏ <code>{2, 3, 5}×10<sup>-5</sup></code>, Head/CRF dùng <code>10<sup>-3</sup></code>; miễn trừ <code>weight_decay=0.01</code> cho <code>bias</code> và <code>LayerNorm</code>; batch 16 × 2 bước tích lũy = 32, warmup tuyến tính 10%, max 256 subwords, 15 epoch (patience 4).
         </div>
       </div>
 
@@ -1959,8 +1989,8 @@
   <button type="button" id="btnPrev" title="Slide trước (←)">←</button>
   <span class="hud-counter" id="hudCounter">01 / 12</span>
   <button type="button" id="btnNext" title="Slide tiếp (→ / Space)">→</button>
-  <button type="button" id="btnGrid" title="Xem tổng quan (G)">Lưới (G)</button>
-  <button type="button" id="btnFull" title="Toàn màn hình (F)">Toàn màn (F)</button>
+  <button type="button" id="btnGrid" title="Xem tổng quan (G)">Lưới slide (G)</button>
+  <button type="button" id="btnFull" title="Toàn màn hình (F)">Toàn màn hình (F)</button>
 </div>
 
 <!-- Flat Progress Bar -->
@@ -1992,6 +2022,7 @@
     let current = 0;
 
     const viewport = document.getElementById('deckViewport');
+    const hud = document.querySelector('.hud');
     const counter = document.getElementById('hudCounter');
     const progressFill = document.getElementById('progressFill');
     const progressTrack = document.getElementById('progressTrack');
@@ -2000,11 +2031,52 @@
     const lightbox = document.getElementById('lightbox');
     const lightboxImg = document.getElementById('lightboxImg');
 
+    let hudTimer = null;
+    let isHoveringHud = false;
+
+    function hideHud() {
+      if (hudTimer) {
+        clearTimeout(hudTimer);
+        hudTimer = null;
+      }
+      hud.classList.add('hud-hidden');
+    }
+
+    function scheduleHudHide() {
+      if (hudTimer) clearTimeout(hudTimer);
+      if (isHoveringHud) return;
+      hudTimer = setTimeout(() => {
+        hud.classList.add('hud-hidden');
+      }, 5000);
+    }
+
+    function showHudTemporarily() {
+      hud.classList.remove('hud-hidden');
+      scheduleHudHide();
+    }
+
+    hud.addEventListener('mouseenter', () => {
+      isHoveringHud = true;
+      if (hudTimer) {
+        clearTimeout(hudTimer);
+        hudTimer = null;
+      }
+      hud.classList.remove('hud-hidden');
+    });
+
+    hud.addEventListener('mouseleave', () => {
+      isHoveringHud = false;
+      scheduleHudHide();
+    });
+
+    document.addEventListener('mousemove', showHudTemporarily, { passive: true });
+    document.addEventListener('touchstart', showHudTemporarily, { passive: true });
+
     function fitSlide() {
       const scaleX = window.innerWidth / 1280;
       const scaleY = window.innerHeight / 720;
       const scale = Math.min(scaleX, scaleY);
-      viewport.style.transform = 'scale(' + scale + ')';
+      viewport.style.transform = 'translate(-50%, -50%) scale(' + scale + ')';
     }
 
     function pad(n) {
@@ -2095,27 +2167,33 @@
         case 'PageDown':
         case ' ':
           e.preventDefault();
+          hideHud();
           showSlide(current + 1);
           break;
         case 'ArrowLeft':
         case 'PageUp':
           e.preventDefault();
+          hideHud();
           showSlide(current - 1);
           break;
         case 'Home':
           e.preventDefault();
+          hideHud();
           showSlide(0);
           break;
         case 'End':
           e.preventDefault();
+          hideHud();
           showSlide(total - 1);
           break;
         case 'g':
         case 'G':
+          hideHud();
           toggleOverview();
           break;
         case 'f':
         case 'F':
+          hideHud();
           toggleFullscreen();
           break;
       }
@@ -2130,6 +2208,7 @@
     buildOverview();
     fitSlide();
     showSlide(startIdx, false);
+    scheduleHudHide();
   })();
 </script>
 </body>

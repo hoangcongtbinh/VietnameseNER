@@ -1,0 +1,134 @@
+% Biên dịch bằng XeLaTeX hoặc LuaLaTeX để hỗ trợ tiếng Việt Unicode.
+% Đề xuất đề tài - Mốc Tuần 1 (tối đa 2 trang nội dung).
+\documentclass[11pt,a4paper]{article}
+\usepackage[final]{acl}
+
+% Hỗ trợ tiếng Việt với XeLaTeX / LuaLaTeX
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+\setotherlanguage{english}
+
+% Các gói hỗ trợ toán, bảng biểu và căn lề
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{microtype}
+
+\title{Đề xuất Đề tài: Nhận dạng Thực thể có tên Tiếng Việt trên Dữ liệu PhoNER\_COVID19}
+
+\author{
+  Nguyễn Minh Huy (24022356) \quad
+  Nguyễn Công Anh (24022254) \quad
+  Nguyễn Hoàng Công (24022272) \\
+  Trường Đại học Công nghệ, ĐHQGHN \\
+  \texttt{\{24022356, 24022254, 24022272\}@vnu.edu.vn}
+}
+
+\begin{document}
+\maketitle
+
+\section{Bài toán và Động lực}
+\label{sec:problem}
+
+Nhận dạng thực thể có tên là tác vụ gán nhãn chuỗi cơ bản trong xử lý ngôn ngữ tự nhiên, nhằm phát hiện ranh giới và phân loại các thực thể mang thông tin quan trọng trong văn bản phi cấu trúc. Đối với tiếng Việt, bài toán đối mặt với ba thách thức đặc thù: ranh giới từ không đồng nhất với khoảng trắng do tồn tại đồng thời từ đơn âm tiết và từ ghép đa âm tiết; sự khác biệt mã hóa dấu thanh tiếng Việt giữa Unicode NFC và NFD; và tỷ lệ thực thể ngoài từ điển huấn luyện cao đối với tên riêng, mã định danh, địa danh và thuật ngữ y khoa mới.
+
+Trong đồ án này (Đề tài 7), nhóm thực hiện xây dựng, cài đặt và so sánh có kiểm soát ba trường phái mô hình cho bài toán nhận dạng thực thể có tên tiếng Việt miền dịch tễ: mô hình gán nhãn chuỗi truyền thống tự cài đặt từ đầu là BiLSTM-CRF, các mô hình ngôn ngữ tiền huấn luyện gồm PhoBERT và XLM-RoBERTa, cùng hướng tiếp cận mở rộng sử dụng mô hình ngôn ngữ lớn ở chế độ zero-shot và few-shot.
+
+\paragraph{Đầu vào và Đầu ra.}
+\begin{itemize}
+    \item Đầu vào: một câu văn bản tiếng Việt dưới dạng chuỗi $T$ đơn vị $X = (x_1, x_2, \dots, x_T)$ ở mức từ (đã tách từ bằng dấu gạch dưới) hoặc mức âm tiết (chưa tách từ).
+    \item Đầu ra: chuỗi nhãn $Y = (y_1, y_2, \dots, y_T)$ theo chuẩn IOB2 cho 10 loại thực thể, từ đó trích xuất danh sách các thực thể kèm phân loại tương ứng.
+\end{itemize}
+
+\section{Bộ dữ liệu}
+\label{sec:data}
+
+Nhóm sử dụng bộ dữ liệu chuẩn PhoNER\_COVID19 \citep{truong-etal-2021-covid}, được xây dựng từ các bản tin dịch tễ tiếng Việt với hai phiên bản biểu diễn song song ở mức từ và mức âm tiết. Bộ dữ liệu gồm 10 loại thực thể: \texttt{PATIENT\_ID}, \texttt{NAME}, \texttt{AGE}, \texttt{GENDER}, \texttt{JOB}, \texttt{LOCATION}, \texttt{ORGANIZATION}, \texttt{SYMPTOM\_AND\_DISEASE}, \texttt{TRANSPORTATION}, và \texttt{DATE}. Bảng~\ref{tab:prop_data} tóm tắt quy mô tập dữ liệu sau bước kiểm tra và chuẩn hóa ban đầu ở Tuần 1.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Tập} & \textbf{Số câu} & \textbf{Token (Word)} & \textbf{Token (Syl.)} & \textbf{Thực thể} \\
+\midrule
+Train & 5.027 & 132.511 & 167.541 & 15.767 \\
+Dev & 2.000 & 56.283 & 71.325 & 7.478 \\
+Test & 3.000 & 85.678 & 108.354 & 11.735 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Thống kê bộ dữ liệu PhoNER\_COVID19 ở hai cấp độ biểu diễn.}
+\label{tab:prop_data}
+\end{table}
+
+Thống kê sơ bộ cho thấy dữ liệu mất cân bằng lớp rõ rệt: nhãn \texttt{O} chiếm 79.05\% tập huấn luyện, lớp phổ biến nhất là \texttt{LOCATION} trong khi các lớp như \texttt{JOB} và \texttt{TRANSPORTATION} có số lượng mẫu rất ít. Nhóm sẽ xây dựng pipeline tiền xử lý dùng chung gồm chuẩn hóa Unicode NFC, chuyển đổi nhất quán sang chuẩn IOB2 và xây dựng từ điển duy nhất trên tập huấn luyện để tránh rò rỉ dữ liệu.
+
+\section{Baseline dự kiến và Phương pháp}
+\label{sec:method}
+
+\paragraph{Baseline tự cài đặt.}
+Nhóm tự cài đặt hoàn chỉnh kiến trúc BiLSTM-CRF kết hợp biểu diễn mức ký tự bằng PyTorch \citep{huang-etal-2015-bidirectional, lample-etal-2016-neural, ma-hovy-2016-end}: tầng nhúng từ ghép với bộ mã hóa ký tự Char-CNN (và đối chứng với Char-BiLSTM), mạng BiLSTM hai chiều hai lớp, cùng tầng Linear-Chain CRF tự cài đặt thuật toán Forward trong không gian Log-Sum-Exp và giải mã Viterbi có ràng buộc chuyển tiếp BIO.
+
+\paragraph{Phương pháp chính.}
+Nhóm thiết kế module \texttt{TransformerNER} hỗ trợ đồng bộ nhãn theo subword đầu tiên (gán \texttt{-100} cho các subword phụ) và đánh giá hai mô hình tiền huấn luyện:
+\begin{itemize}
+    \item PhoBERT (\texttt{vinai/phobert-base-v2}) \citep{nguyen-nguyen-2020-phobert}: mô hình đơn ngữ tiếng Việt, huấn luyện ở mức từ với cả hai đầu ra Linear và CRF.
+    \item XLM-RoBERTa (\texttt{xlm-roberta-base}) \citep{conneau-etal-2020-unsupervised}: mô hình đa ngôn ngữ dùng SentencePiece, phục vụ đối chiếu trực tiếp hiệu năng giữa mức âm tiết và mức từ.
+\end{itemize}
+
+\paragraph{Phần mở rộng.}
+Bên cạnh việc so sánh mức âm tiết và mức từ trên cả BiLSTM-CRF và XLM-RoBERTa, nhóm dự kiến đánh giá khả năng gán nhãn thực thể bằng mô hình ngôn ngữ lớn ở hai chế độ zero-shot và few-shot thông qua thiết kế prompt bám sát quy ước PhoNER\_COVID19, xây dựng bộ ánh xạ ngược về định dạng IOB2, phân tích lỗi chi tiết ở cấp độ thực thể và xây dựng Web Demo bằng Streamlit.
+
+\section{Quy chuẩn Đánh giá}
+\label{sec:eval}
+
+Tất cả các mô hình sẽ được đánh giá trên cùng tập kiểm thử chuẩn gồm 3.000 câu (11.735 thực thể) bằng thư viện \texttt{seqeval} theo chuẩn Strict IOB2 với các chỉ số sau:
+\begin{itemize}
+    \item Micro-F1 (chỉ số chính), Precision, Recall và Macro-F1 trên toàn bộ 10 loại thực thể.
+    \item F1 theo từng loại thực thể để đánh giá hiệu năng trên các lớp hiếm hoặc khó như \texttt{JOB}, \texttt{ORGANIZATION} và \texttt{SYMPTOM\_AND\_DISEASE}.
+    \item In-Vocab F1 và OOV F1 nhằm định lượng khả năng tổng quát hóa với các thực thể chứa token chưa từng xuất hiện trong tập huấn luyện.
+    \item Phân tích lỗi ở cấp độ thực thể (lệch biên, sai nhãn, bỏ sót, đoán thừa) cùng chi phí tính toán gồm số tham số, thời gian huấn luyện và độ trễ suy luận.
+\end{itemize}
+Toàn bộ quá trình huấn luyện được quản lý trên GitHub và ghi nhận tự động bằng Weights \& Biases với hạt giống ngẫu nhiên cố định \texttt{seed=42}.
+
+\section{Phân công và Kế hoạch 6 tuần}
+\label{sec:plan}
+
+Nhóm gồm 3 thành viên với phân công trách nhiệm chính dự kiến đồng đều như sau:
+\begin{itemize}
+    \item Nguyễn Minh Huy (24022356): xây dựng pipeline chuẩn hóa dữ liệu CoNLL và phân tích dữ liệu; tự cài đặt kiến trúc BiLSTM-CRF (Char-CNN, Char-BiLSTM, Forward và Viterbi CRF), viết kiểm thử đơn vị và thực hiện các thí nghiệm ablation nhánh BiLSTM-CRF.
+    \item Nguyễn Công Anh (24022254): xây dựng module \texttt{TransformerNER} (đồng bộ subword đầu tiên, Linear và CRF, tối ưu hóa phân tầng), chuẩn hóa hạ tầng đánh giá \texttt{seqeval} và phân tách OOV, thực hiện thí nghiệm PhoBERT và XLM-RoBERTa trên Weights \& Biases.
+    \item Nguyễn Hoàng Công (24022272): thiết kế prompt, bộ phân tích đầu ra và thực nghiệm LLM (zero-shot và few-shot), phân tích lỗi cấp độ thực thể, xây dựng Web Demo Streamlit và tổng hợp báo cáo ACL.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{cll}
+\toprule
+\textbf{Tuần} & \textbf{Nội dung chính} & \textbf{Sản phẩm} \\
+\midrule
+1 & Đọc bài báo, tải và chuẩn hóa dữ liệu, tạo repo & Proposal (2 trang) \\
+2 & Cài đặt, kiểm thử và huấn luyện BiLSTM-CRF & Baseline và W\&B log \\
+3 & Cài đặt \texttt{TransformerNER}, chạy PhoBERT sơ bộ & Milestone (4 trang) \\
+4 & Ablation BiLSTM/PhoBERT, XLM-R (từ và âm tiết) & Bảng đối chứng \\
+5 & Thí nghiệm LLM, phân tích lỗi, dựng Web Demo & Bản nháp báo cáo \\
+6 & Hoàn thiện báo cáo ACL, slide, kiểm tra tái tạo & Báo cáo 8 trang, Demo \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Lộ trình triển khai dự kiến trong 6 tuần.}
+\label{tab:prop_plan}
+\end{table}
+
+\bibliography{custom}
+
+\end{document}

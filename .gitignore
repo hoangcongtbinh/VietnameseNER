@@ -153,7 +153,6 @@ activemq-data/
 .env
 .envrc
 .venv
-.venv*/
 env/
 venv/
 ENV/
@@ -229,7 +228,6 @@ data/processed/*
 checkpoints/*
 !checkpoints/.gitkeep
 *.pt
-*.pt
 *.pth
 *.bin
 *.safetensors
@@ -238,21 +236,13 @@ checkpoints/*
 # Outputs & Logs
 outputs/*
 !outputs/.gitkeep
+!outputs/dataset_stats.json
+!outputs/llm_predictions_gemini35_flash_lite_fewshot_full.json
+!outputs/llm_predictions_gemini35_flash_lite_fewshot_full_sentences.json
+!outputs/llm_predictions_gemini35_flash_lite_zeroshot_full.json
+!outputs/llm_predictions_gemini35_flash_lite_zeroshot_full_sentences.json
 logs/
 wandb/
 runs/
 *.log
-
-# Local files
-compare.html
-README.md
-configs/exp_bilstm/
-checkpoints/bilstm_crf/best.pt
-.vscode/settings.json
-.vscode/launch.json
-checkpoints/bilstm_crf/best.pt
-docs/interview_on_tap.tex
-docs/report/bao_cao_bilstm_crf_ner.tex
-.py
-HUONG_DAN_BILSTM_CRF_NER.md
-docs/report/bao_cao_bilstm_crf_ner.tex
+docs/report/Báo_cáo_Dự_án_nhóm_Học_sâu.pdf
