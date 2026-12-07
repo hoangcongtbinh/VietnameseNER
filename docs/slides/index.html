@@ -872,10 +872,10 @@
     <!-- =================================================================
          SLIDE 1: TITLE
          ================================================================= -->
-    <section class="slide slide-title active" data-title="Trang bìa &amp; Thông tin nhóm">
+    <section class="slide slide-title active" data-title="Trang bìa &amp; thông tin nhóm">
       <div>
-        <span class="title-org">Trường Đại học Công nghệ — ĐHQGHN &nbsp;|&nbsp; Báo cáo Đồ án Môn Học sâu</span>
-        <h1 class="title-main">Nhận dạng Thực thể có tên Tiếng Việt trên Dữ liệu PhoNER_COVID19</h1>
+        <span class="title-org">Trường Đại học Công nghệ — ĐHQGHN &nbsp;|&nbsp; Báo cáo đồ án môn Học sâu</span>
+        <h1 class="title-main">Nhận dạng thực thể có tên tiếng Việt trên dữ liệu PhoNER_COVID19</h1>
         <p class="title-sub">So sánh toàn diện 3 trường phái:<br> BiLSTM-CRF tự cài đặt, Pretrained Transformer (PhoBERT &amp; XLM-RoBERTa) và LLM (Gemini 3.5 Flash Lite)</p>
 
         <div class="title-divider"></div>
@@ -921,13 +921,12 @@
     <!-- =================================================================
          SLIDE 2: PROBLEM STATEMENT & ANNOTATED EXAMPLE
          ================================================================= -->
-    <section class="slide" data-title="Bài toán &amp; Thách thức tiếng Việt">
+    <section class="slide" data-title="Bài toán &amp; thách thức tiếng Việt">
       <div class="slide-header">
         <div>
           <div class="slide-kicker">01 · Đặt vấn đề</div>
-          <h2 class="slide-title-text">Bài toán NER Tiếng Việt &amp; Thách thức trên PhoNER_COVID19</h2>
+          <h2 class="slide-title-text">Bài toán NER tiếng Việt &amp; thách thức trên PhoNER_COVID19</h2>
         </div>
-        <span class="slide-tag">10 loại thực thể · Chuẩn IOB2</span>
       </div>
 
       <div class="slide-body">
@@ -942,12 +941,12 @@
           </div>
           <div class="card card-red-top">
             <h3>3. Mất cân bằng lớp nghiêm trọng</h3>
-            <p>Nhãn nền <code>O</code> chiếm tới <strong>79.05%</strong> tập huấn luyện. Một số thực thể hiếm như <code>JOB</code> chỉ có <strong>173 mẫu</strong> kiểm thử (so với 4.441 mẫu <code>LOCATION</code>).</p>
+            <p>Nhãn nền <code>O</code> chiếm tới <strong>79.05%</strong> tập huấn luyện. Thực thể hiếm như <code>JOB</code> chỉ có <strong>173 mẫu</strong> kiểm thử, so với 4.441 mẫu <code>LOCATION</code>.</p>
           </div>
         </div>
 
         <div class="card" style="padding: 14px 18px;">
-          <h3>Ví dụ trực quan Input / Output (từ bộ quy ước PhoNER_COVID19)</h3>
+          <h3>Ví dụ trực quan input / output</h3>
           <div class="annotated-sentence">
             Ngày <span class="ent ent-date">19/3 <small>DATE</small></span> , bệnh nhân <span class="ent ent-pid">110 <small>PATIENT_ID</small></span> ( <span class="ent ent-gen">nữ <small>GENDER</small></span> , <span class="ent ent-job">du học sinh <small>JOB</small></span> tại <span class="ent ent-loc">Mỹ <small>LOCATION</small></span> ) về <span class="ent ent-loc">Hà Nội <small>LOCATION</small></span> trên chuyến bay <span class="ent ent-trn">JL751 <small>TRANSPORTATION</small></span> ... điều trị tại <span class="ent ent-loc">Bệnh viện Bạch Mai <small>LOCATION</small></span> .
           </div>
@@ -972,20 +971,19 @@
 
       <div class="slide-footer">
         <span>Vietnamese NER · PhoNER_COVID19</span>
-        <span>Slide 2 / 12</span>
+        <span>Slide 2 / 13</span>
       </div>
     </section>
 
     <!-- =================================================================
          SLIDE 3: 3 BRANCHES OVERVIEW & CONTRIBUTIONS
          ================================================================= -->
-    <section class="slide" data-title="Tổng quan 3 trường phái &amp; Đóng góp">
+    <section class="slide" data-title="Tổng quan 3 trường phái &amp; đóng góp">
       <div class="slide-header">
         <div>
           <div class="slide-kicker">02 · Thiết kế nghiên cứu</div>
-          <h2 class="slide-title-text">Đối chiếu 3 Trường phái &amp; Đóng góp Chính</h2>
+          <h2 class="slide-title-text">Đối chiếu 3 trường phái &amp; đóng góp chính</h2>
         </div>
-        <span class="slide-tag">Cùng tập Test · Cùng quy chuẩn seqeval</span>
       </div>
 
       <div class="slide-body">
@@ -997,7 +995,7 @@
               <li>Tự cài đặt hoàn chỉnh bằng PyTorch: <strong>Char-CNN</strong>, <strong>Char-BiLSTM</strong>, BiLSTM 2 tầng, Forward Log-Sum-Exp &amp; Viterbi CRF.</li>
               <li>Kích thước siêu gọn: <strong>4.24M tham số</strong>.</li>
               <li>Khảo sát <strong>9 cấu hình</strong> ablation/tuning trên W&amp;B.</li>
-              <li><strong>27 kiểm thử đơn vị đạt 100%</strong> (đối chiếu vét cạn <code>K<sup>T</sup></code> sai số &lt; <code>10<sup>-4</sup></code>).</li>
+              <li><strong>27 kiểm thử đơn vị đạt 100%</strong>, đối chiếu vét cạn <code>K<sup>T</sup></code> sai số &lt; <code>10<sup>-4</sup></code>.</li>
             </ul>
           </div>
 
@@ -1019,7 +1017,7 @@
               <li>Đánh giá trọn bộ <strong>3.000 câu kiểm thử</strong> ở cả hai chế độ <strong>Zero-shot</strong> và <strong>Few-shot</strong>.</li>
               <li>Prompt bám sát quy chuẩn từng nhãn PhoNER_COVID19 + đầu ra JSON chuẩn.</li>
               <li><code>parser.py</code> ánh xạ ngược JSON về chuỗi IOB2 khớp token gốc.</li>
-              <li>Phân tích lỗi chi tiết cấp độ thực thể (span-level).</li>
+              <li>Phân tích lỗi chi tiết ở cấp độ thực thể.</li>
             </ul>
           </div>
         </div>
@@ -1048,20 +1046,19 @@
 
       <div class="slide-footer">
         <span>Vietnamese NER · PhoNER_COVID19</span>
-        <span>Slide 3 / 12</span>
+        <span>Slide 3 / 13</span>
       </div>
     </section>
 
     <!-- =================================================================
          SLIDE 4: DATASET & SHARED PIPELINE
          ================================================================= -->
-    <section class="slide" data-title="Dữ liệu &amp; Pipeline chuẩn hóa">
+    <section class="slide" data-title="Dữ liệu &amp; pipeline chuẩn hóa">
       <div class="slide-header">
         <div>
-          <div class="slide-kicker">03 · Dữ liệu &amp; Hạ tầng đánh giá</div>
-          <h2 class="slide-title-text">Bộ dữ liệu PhoNER_COVID19 &amp; Pipeline Chuẩn hóa Dùng chung</h2>
+          <div class="slide-kicker">03 · Dữ liệu &amp; hạ tầng đánh giá</div>
+          <h2 class="slide-title-text">Bộ dữ liệu PhoNER_COVID19 &amp; pipeline chuẩn hóa dùng chung</h2>
         </div>
-        <span class="slide-tag">seed = 42 · seqeval Strict IOB2</span>
       </div>
 
       <div class="slide-body">
@@ -1094,7 +1091,7 @@
               <td class="r num">—</td>
             </tr>
             <tr class="row-best">
-              <td><strong>Test (Đánh giá cuối)</strong></td>
+              <td><strong>Test</strong></td>
               <td class="r num">3.000</td>
               <td class="r num">85.678</td>
               <td class="r num">108.354</td>
@@ -1110,15 +1107,15 @@
             <ul>
               <li><strong>Chuẩn hóa Unicode NFC:</strong> Đưa toàn bộ dấu thanh về dạng dựng sẵn, loại bỏ sai khác mã hóa ký tự.</li>
               <li><strong>Chuyển đổi IOB1 → IOB2 lũy đẳng:</strong> Đảm bảo không còn chuyển tiếp nhãn vi phạm trên cả 3 tập Train/Dev/Test.</li>
-              <li><strong>Định dạng CoNLL 2 cột:</strong> Hỗ trợ song song cả hai cấp độ biểu diễn <code>word</code> (nối gạch dưới) và <code>syllable</code>.</li>
-              <li><strong>Chống rò rỉ dữ liệu:</strong> Xây dựng từ điển từ (<strong>4.671 từ</strong> viết thường), ký tự và nhãn duy nhất từ tập Train.</li>
+              <li><strong>Định dạng CoNLL 2 cột:</strong> Hỗ trợ song song cả hai cấp độ biểu diễn <code>word</code> nối gạch dưới và <code>syllable</code>.</li>
+              <li><strong>Chống rò rỉ dữ liệu:</strong> Xây dựng từ điển <strong>4.671 từ</strong> viết thường, ký tự và nhãn duy nhất từ tập Train.</li>
             </ul>
           </div>
 
           <div class="card card-orange-top">
             <h3>Quy ước đánh giá In-Vocab vs. OOV</h3>
             <ul>
-              <li>Đánh giá ở cấp độ thực thể rời nhau bằng <code>seqeval</code> chuẩn <strong>Strict IOB2</strong> (<code>lower=True</code>).</li>
+              <li>Đánh giá ở cấp độ thực thể rời nhau bằng <code>seqeval</code> chuẩn <strong>Strict IOB2</strong>, <code>lower=True</code>.</li>
               <li>Một entity span được xếp vào nhóm <strong>OOV</strong> nếu chứa <strong>ít nhất 1 token chưa từng xuất hiện</strong> trong tập Train:
                 <br>· Mức <code>word</code>: <strong>10.346</strong> In-Vocab / <strong>1.389</strong> OOV.
                 <br>· Mức <code>syllable</code>: <strong>10.872</strong> In-Vocab / <strong>863</strong> OOV.
@@ -1131,7 +1128,7 @@
 
       <div class="slide-footer">
         <span>Nguồn: scripts/download_data.py &amp; src/data_loader/conll_dataset.py</span>
-        <span>Slide 4 / 12</span>
+        <span>Slide 4 / 13</span>
       </div>
     </section>
 
@@ -1142,9 +1139,8 @@
       <div class="slide-header">
         <div>
           <div class="slide-kicker">04 · Phương pháp — Nhánh 1</div>
-          <h2 class="slide-title-text">BiLSTM-CRF Tự Cài Đặt Từ Đầu (4.24M Tham số)</h2>
+          <h2 class="slide-title-text">BiLSTM-CRF tự cài đặt từ đầu (4.24M tham số)</h2>
         </div>
-        <span class="slide-tag">27 Unit Tests · 100% Pass</span>
       </div>
 
       <div class="slide-body">
@@ -1187,16 +1183,16 @@
             <ul>
               <li><strong>Chống rò rỉ bias tại vị trí đệm:</strong> Gán <code>-10<sup>9</sup></code> lên vị trí pad trước phép max-pooling của Char-CNN.</li>
               <li><strong>Ổn định số học:</strong> Hàm phân hoạch <code>log Z(X)</code> tính bằng thuật toán Forward trong không gian <strong>Log-Sum-Exp</strong> có mặt nạ đệm.</li>
-              <li><strong>Ràng buộc chuyển tiếp IOB2:</strong> Tùy chọn <code>constrain_bio=True</code> áp mức phạt <code>-10<sup>4</sup></code> lên mọi cặp chuyển tiếp bất hợp lệ (ví dụ <code>O → I-LOC</code>).</li>
+              <li><strong>Ràng buộc chuyển tiếp IOB2:</strong> Tùy chọn <code>constrain_bio=True</code> áp mức phạt <code>-10<sup>4</sup></code> lên mọi cặp chuyển tiếp bất hợp lệ như <code>O → I-LOC</code>.</li>
               <li>Hỗ trợ biến thể <strong>Char-BiLSTM</strong> để đối chứng ablation đặc trưng ký tự.</li>
             </ul>
           </div>
 
           <div class="card card-green-top">
-            <h3>Siêu tham số &amp; Kiểm chứng độc lập</h3>
+            <h3>Siêu tham số &amp; kiểm chứng độc lập</h3>
             <ul>
-              <li><strong>Tổng tham số:</strong> <code>4.244.814</code> (~4.24M, nhẹ hơn PhoBERT <strong>31.7×</strong> và XLM-R <strong>65.4×</strong>).</li>
-              <li><strong>Huấn luyện:</strong> Adam (<code>lr=1e-3</code>), batch size 32, gradient clipping 5.0, tối đa 50 epoch, early stopping patience 7.</li>
+              <li><strong>Tổng tham số:</strong> <code>4.244.814</code> (~4.24M), nhẹ hơn PhoBERT <strong>31.7×</strong> và XLM-R <strong>65.4×</strong>.</li>
+              <li><strong>Huấn luyện:</strong> Adam <code>lr=1e-3</code>, batch size 32, gradient clipping 5.0, tối đa 50 epoch, early stopping patience 7.</li>
               <li><strong>Độ tin cậy cài đặt:</strong> 27 unit tests kiểm tra mask, gradient, đối chiếu Forward &amp; Viterbi với vét cạn toàn bộ <code>K<sup>T</sup></code> chuỗi đạt sai số <strong>&lt; 10<sup>-4</sup></strong>.</li>
             </ul>
           </div>
@@ -1205,7 +1201,7 @@
 
       <div class="slide-footer">
         <span>Mã nguồn: src/models/bilstm_crf/ · Biến thể tốt nhất: bilstm_dropout_05 (92.63% F1)</span>
-        <span>Slide 5 / 12</span>
+        <span>Slide 5 / 13</span>
       </div>
     </section>
 
@@ -1216,33 +1212,32 @@
       <div class="slide-header">
         <div>
           <div class="slide-kicker">05 · Phương pháp — Nhánh 2</div>
-          <h2 class="slide-title-text">Mô hình Ngôn ngữ Tiền huấn luyện: TransformerNER</h2>
+          <h2 class="slide-title-text">Mô hình ngôn ngữ tiền huấn luyện: TransformerNER</h2>
         </div>
-        <span class="slide-tag">PhoBERT-base-v2 &amp; XLM-RoBERTa-base</span>
       </div>
 
       <div class="slide-body">
         <div class="grid-2">
           <div class="card card-green-top">
-            <h3>PhoBERT-base-v2 (Đơn ngữ Tiếng Việt)</h3>
+            <h3>PhoBERT-base-v2 — đơn ngữ tiếng Việt</h3>
             <ul>
               <li>Tiền huấn luyện trên văn bản tiếng Việt đã tách từ bằng RDRSegmenter, dùng bộ tách subword <strong>BPE</strong>.</li>
-              <li>Đầu vào mức từ (<code>word</code>), kích thước <strong>134.42M</strong> tham số.</li>
-              <li>Thời gian huấn luyện: <strong>21m 25s</strong> (best epoch = 15).</li>
+              <li>Đầu vào mức từ <code>word</code>, kích thước <strong>134.42M</strong> tham số.</li>
+              <li>Thời gian huấn luyện: <strong>21m 25s</strong>, best epoch = 15.</li>
             </ul>
           </div>
           <div class="card card-accent-top">
-            <h3>XLM-RoBERTa-base (Đa ngữ)</h3>
+            <h3>XLM-RoBERTa-base — đa ngữ</h3>
             <ul>
               <li>Tiền huấn luyện đa ngôn ngữ với bộ tách subword <strong>SentencePiece</strong> trên văn bản thô không cần tách từ.</li>
-              <li>Khảo sát cả mức âm tiết (<code>syllable</code>) lẫn mức từ (<code>word</code>), kích thước <strong>277.47M</strong> tham số.</li>
-              <li>Thời gian huấn luyện: <strong>32m 14s</strong> (CRF, best epoch = 13).</li>
+              <li>Khảo sát cả mức âm tiết <code>syllable</code> lẫn mức từ <code>word</code>, kích thước <strong>277.47M</strong> tham số.</li>
+              <li>Thời gian huấn luyện: <strong>32m 14s</strong> với CRF, best epoch = 13.</li>
             </ul>
           </div>
         </div>
 
         <div class="card" style="padding: 14px 18px;">
-          <h3>Cơ chế đồng bộ nhãn Subword đầu tiên (<code>token_alignment.py</code>)</h3>
+          <h3>Cơ chế đồng bộ nhãn subword đầu tiên</h3>
           <div class="flow-row" style="margin-top: 4px;">
             <div class="flow-box">
               <div class="fb-title">Token CoNLL gốc</div>
@@ -1272,13 +1267,13 @@
         </div>
 
         <div class="callout">
-          <strong>Tối ưu hóa phân tầng (AdamW, 4 nhóm tham số):</strong> Backbone dùng tốc độ học nhỏ <code>{2, 3, 5}×10<sup>-5</sup></code>, Head/CRF dùng <code>10<sup>-3</sup></code>; miễn trừ <code>weight_decay=0.01</code> cho <code>bias</code> và <code>LayerNorm</code>; batch 16 × 2 bước tích lũy = 32, warmup tuyến tính 10%, max 256 subwords, 15 epoch (patience 4).
+          <strong>Tối ưu hóa phân tầng với AdamW:</strong> Backbone dùng tốc độ học nhỏ <code>{2, 3, 5}×10<sup>-5</sup></code>, Head/CRF dùng <code>10<sup>-3</sup></code>; miễn trừ <code>weight_decay=0.01</code> cho <code>bias</code> và <code>LayerNorm</code>; batch 16 × 2 bước tích lũy = 32, warmup tuyến tính 10%, max 256 subwords, 15 epoch, patience 4.
         </div>
       </div>
 
       <div class="slide-footer">
         <span>Mã nguồn: src/models/pretrained/transformer_ner.py · 8 Unit Tests đạt 100%</span>
-        <span>Slide 6 / 12</span>
+        <span>Slide 6 / 13</span>
       </div>
     </section>
 
@@ -1289,24 +1284,23 @@
       <div class="slide-header">
         <div>
           <div class="slide-kicker">06 · Phương pháp — Nhánh 3</div>
-          <h2 class="slide-title-text">Học trong Ngữ cảnh với LLM (Gemini 3.5 Flash Lite)</h2>
+          <h2 class="slide-title-text">Học trong ngữ cảnh với LLM (Gemini 3.5 Flash Lite)</h2>
         </div>
-        <span class="slide-tag">Full 3.000 câu Test · Zero-shot &amp; Few-shot</span>
       </div>
 
       <div class="slide-body">
         <div class="grid-2-wide-left" style="flex: 1;">
           <div class="card card-orange-top">
-            <h3>Thiết kế Prompt theo quy ước PhoNER_COVID19</h3>
+            <h3>Thiết kế prompt theo quy ước PhoNER_COVID19</h3>
             <ul>
               <li><strong>Định nghĩa biên nghiêm ngặt cho 10 nhãn:</strong>
                 <br>· <code>PATIENT_ID</code>: chỉ lấy phần mã số sau chữ <em>bệnh nhân</em>.
-                <br>· <code>NAME</code>: không bao gồm danh xưng; <code>AGE</code>: chỉ lấy con số (hoặc kèm tháng/ngày).
+                <br>· <code>NAME</code>: không bao gồm danh xưng; <code>AGE</code>: chỉ lấy con số hoặc kèm tháng/ngày.
                 <br>· <code>ORGANIZATION</code> vs <code>LOCATION</code>: phân biệt bệnh viện theo vai trò chủ ngữ hành động hay địa điểm điều trị.
                 <br>· <code>SYMPTOM_AND_DISEASE</code>: loại trừ tên virus và phương pháp điều trị.
               </li>
-              <li><strong>Chế độ Few-shot:</strong> Bổ sung <strong>4 ví dụ JSON chuẩn</strong> kèm trường <code>context</code> ngắn để khử nhập nhằng cho các thực thể lặp lại (tuổi, ngày, mã bệnh nhân).</li>
-              <li><strong>Ánh xạ ngược IOB2 (<code>parser.py</code>):</strong> Xử lý theo lô <strong>10 câu/lượt gọi</strong>, đối khớp chính xác JSON về chuỗi nhãn IOB2 trên token gốc.</li>
+              <li><strong>Chế độ Few-shot:</strong> Bổ sung <strong>4 ví dụ JSON chuẩn</strong> kèm trường <code>context</code> ngắn để khử nhập nhằng cho các thực thể lặp lại như tuổi, ngày, mã bệnh nhân.</li>
+              <li><strong>Ánh xạ ngược IOB2:</strong> <code>parser.py</code> xử lý theo lô <strong>10 câu/lượt gọi</strong>, đối khớp chính xác JSON về chuỗi nhãn IOB2 trên token gốc.</li>
             </ul>
           </div>
 
@@ -1347,7 +1341,7 @@
             </div>
 
             <div class="callout-accent">
-              <strong>Điểm sáng của LLM:</strong> Không cần huấn luyện (<em>zero-training</em>), đạt <strong>87.56% OOV-F1</strong> — vượt BiLSTM-CRF (80.83%) tới <strong>+6.73 điểm</strong> nhờ tri thức nền rộng.
+              <strong>Điểm sáng của LLM:</strong> Không cần huấn luyện, đạt <strong>87.56% OOV-F1</strong> — vượt BiLSTM-CRF 80.83% tới <strong>+6.73 điểm</strong> nhờ tri thức nền rộng.
             </div>
           </div>
         </div>
@@ -1355,7 +1349,7 @@
 
       <div class="slide-footer">
         <span>Mã nguồn: src/llm_experiments/ · Output: outputs/llm_predictions_gemini35_flash_lite_*_full.json</span>
-        <span>Slide 7 / 12</span>
+        <span>Slide 7 / 13</span>
       </div>
     </section>
 
@@ -1366,9 +1360,8 @@
       <div class="slide-header">
         <div>
           <div class="slide-kicker">07 · Kết quả thực nghiệm</div>
-          <h2 class="slide-title-text">So sánh Tổng quan 6 Cấu hình Đại diện (3.000 câu Test)</h2>
+          <h2 class="slide-title-text">So sánh tổng quan 6 cấu hình đại diện (3.000 câu test)</h2>
         </div>
-        <span class="slide-tag">Click vào biểu đồ để phóng to</span>
       </div>
 
       <div class="slide-body">
@@ -1376,7 +1369,7 @@
           <thead>
             <tr>
               <th>Mô hình</th>
-              <th>Kiến trúc / Cấp độ</th>
+              <th>Kiến trúc / cấp độ</th>
               <th class="r">Dev F1</th>
               <th class="r">Test P</th>
               <th class="r">Test R</th>
@@ -1473,7 +1466,7 @@
         <div class="grid-2-wide-left" style="flex: 1;">
           <div class="fig-frame" onclick="openLightbox(this)">
             <img src="../report/figures/fig_overall_f1_oov.png" alt="So sánh Test Micro-F1 và OOV F1 giữa 3 trường phái">
-            <div class="fig-caption">Hình 1: Test Micro-F1 và OOV F1 giữa các cấu hình thuộc 3 trường phái (3.000 câu Test)</div>
+            <div class="fig-caption">Hình 1: Test Micro-F1 và OOV F1 giữa các cấu hình thuộc 3 trường phái (3.000 câu test)</div>
           </div>
 
           <div class="card card-accent-top" style="justify-content: space-between;">
@@ -1491,7 +1484,7 @@
 
       <div class="slide-footer">
         <span>Đơn vị F1: % · Train Time: PhoBERT 21m25s, XLM-R-CRF 32m14s</span>
-        <span>Slide 8 / 12</span>
+        <span>Slide 8 / 13</span>
       </div>
     </section>
 
@@ -1502,9 +1495,8 @@
       <div class="slide-header">
         <div>
           <div class="slide-kicker">08 · Phân tích chi tiết theo nhãn</div>
-          <h2 class="slide-title-text">Hiệu năng F1 (%) trên 10 Loại Thực thể</h2>
+          <h2 class="slide-title-text">Hiệu năng F1 (%) trên 10 loại thực thể</h2>
         </div>
-        <span class="slide-tag">11.735 thực thể chuẩn</span>
       </div>
 
       <div class="slide-body">
@@ -1629,7 +1621,7 @@
           <div style="display: flex; flex-direction: column; gap: 12px; min-height: 0;">
             <div class="fig-frame" style="flex: 1;" onclick="openLightbox(this)">
               <img src="../report/figures/fig_per_entity_f1.png" alt="Hiệu năng F1 theo từng loại thực thể">
-              <div class="fig-caption">Hình 2: F1 (%) theo từng loại thực thể (Click để phóng to)</div>
+              <div class="fig-caption">Hình 2: F1 (%) theo từng loại thực thể</div>
             </div>
 
             <div class="callout-green">
@@ -1643,20 +1635,19 @@
 
       <div class="slide-footer">
         <span>PhoBERT-CRF dẫn đầu trên cả 10/10 loại thực thể</span>
-        <span>Slide 9 / 12</span>
+        <span>Slide 9 / 13</span>
       </div>
     </section>
 
     <!-- =================================================================
          SLIDE 10: ABLATION STUDIES
          ================================================================= -->
-    <section class="slide" data-title="Phân tích Ablation">
+    <section class="slide" data-title="Phân tích ablation">
       <div class="slide-header">
         <div>
           <div class="slide-kicker">09 · Kiểm chứng thiết kế</div>
-          <h2 class="slide-title-text">Thí nghiệm Ablation: Tác động của từng Thành phần</h2>
+          <h2 class="slide-title-text">Thí nghiệm ablation: tác động của từng thành phần</h2>
         </div>
-        <span class="slide-tag">BiLSTM-CRF (7 biến thể) &amp; Transformer</span>
       </div>
 
       <div class="slide-body">
@@ -1779,20 +1770,19 @@
 
       <div class="slide-footer">
         <span>Toàn bộ 25 lượt chạy ghi nhận trên W&amp;B: hoangcongtbinh-uet/vietnamese-ner</span>
-        <span>Slide 10 / 12</span>
+        <span>Slide 10 / 13</span>
       </div>
     </section>
 
     <!-- =================================================================
          SLIDE 11: SPAN ERROR ANALYSIS & QUALITATIVE EXAMPLES
          ================================================================= -->
-    <section class="slide" data-title="Phân tích lỗi Span &amp; Ví dụ định tính">
+    <section class="slide" data-title="Phân tích lỗi span &amp; ví dụ định tính">
       <div class="slide-header">
         <div>
           <div class="slide-kicker">10 · Phân tích lỗi sâu</div>
-          <h2 class="slide-title-text">Phân rã Lỗi Thực thể (Span) &amp; Ví dụ Định tính</h2>
+          <h2 class="slide-title-text">Phân rã lỗi thực thể &amp; ví dụ định tính</h2>
         </div>
-        <span class="slide-tag">Tổng lỗi: 667 vs 1.244 vs 1.851</span>
       </div>
 
       <div class="slide-body">
@@ -1811,7 +1801,7 @@
               </thead>
               <tbody>
                 <tr class="row-best">
-                  <td>Khớp hoàn toàn (Exact Match)</td>
+                  <td>Khớp hoàn toàn</td>
                   <td class="r num best-val">11.265</td>
                   <td class="r num">11.222</td>
                   <td class="r num">10.820</td>
@@ -1819,7 +1809,7 @@
                   <td class="r num">10.432</td>
                 </tr>
                 <tr>
-                  <td>Lệch biên (Boundary Error)</td>
+                  <td>Lệch biên</td>
                   <td class="r num best-val">192</td>
                   <td class="r num">211</td>
                   <td class="r num">327</td>
@@ -1827,7 +1817,7 @@
                   <td class="r num">437</td>
                 </tr>
                 <tr>
-                  <td>Sai nhãn (Type Error)</td>
+                  <td>Sai nhãn</td>
                   <td class="r num best-val">78</td>
                   <td class="r num">81</td>
                   <td class="r num">111</td>
@@ -1835,7 +1825,7 @@
                   <td class="r num">154</td>
                 </tr>
                 <tr>
-                  <td>Lệch biên + Sai nhãn</td>
+                  <td>Lệch biên + sai nhãn</td>
                   <td class="r num">18</td>
                   <td class="r num best-val">17</td>
                   <td class="r num">41</td>
@@ -1843,7 +1833,7 @@
                   <td class="r num">65</td>
                 </tr>
                 <tr>
-                  <td>Bỏ sót (False Negative)</td>
+                  <td>Bỏ sót (FN)</td>
                   <td class="r num best-val">182</td>
                   <td class="r num">204</td>
                   <td class="r num accent-val">436</td>
@@ -1851,7 +1841,7 @@
                   <td class="r num">647</td>
                 </tr>
                 <tr>
-                  <td>Đoán thừa (False Positive)</td>
+                  <td>Đoán thừa (FP)</td>
                   <td class="r num best-val">197</td>
                   <td class="r num">234</td>
                   <td class="r num">329</td>
@@ -1871,13 +1861,13 @@
 
             <div class="fig-frame" style="flex: 1;" onclick="openLightbox(this)">
               <img src="../report/figures/fig_llm_errors.png" alt="Phân bố 5 nhóm lỗi thực thể giữa 3 trường phái">
-              <div class="fig-caption">Hình 3: Phân bố 5 nhóm lỗi span giữa 3 trường phái (Click để phóng to)</div>
+              <div class="fig-caption">Hình 3: Phân bố 5 nhóm lỗi span giữa 3 trường phái</div>
             </div>
           </div>
 
           <div style="display: flex; flex-direction: column; gap: 10px;">
             <div class="card card-red-top" style="padding: 12px 14px;">
-              <div class="slide-kicker" style="color: var(--red);">Ví dụ 1 · Lệch biên (Cắt ngắn)</div>
+              <div class="slide-kicker" style="color: var(--red);">Ví dụ 1 · Lệch biên — cắt ngắn</div>
               <p style="font-size: 12.5px;"><em>"...viêm phổi nặng trên 10 năm , tràn khí màng phổi đã dẫn_lưu ."</em></p>
               <p style="font-size: 12px; margin-top: 5px;">
                 <strong>Gold:</strong> <code>tràn khí màng phổi đã dẫn_lưu</code> (SYMPTOM)<br>
@@ -1895,11 +1885,11 @@
             </div>
 
             <div class="card card-accent-top" style="padding: 12px 14px;">
-              <div class="slide-kicker" style="color: var(--navy);">Ví dụ 3 · Đoán thừa (Hallucination)</div>
-              <p style="font-size: 12.5px;"><em>"...Bệnh_nhân này là công_nhân làm_việc ở Công_ty Samsung..."</em></p>
+              <div class="slide-kicker" style="color: var(--navy);">Ví dụ 3 · Đoán thừa</div>
+              <p style="font-size: 12.5px;"><em>"...xác_nhận " bệnh_nhân 696 " là ca tử_vong thứ 30 do Covid - 19..."</em></p>
               <p style="font-size: 12px; margin-top: 5px;">
-                <strong>Gold:</strong> <code>công_nhân</code> (<code>O</code>), <code>Công_ty Samsung</code> (ORG)<br>
-                <strong>LLM:</strong> <span class="warn-val">công_nhân (JOB)</span>, <code>Công_ty Samsung</code> (ORG)
+                <strong>Gold:</strong> <code>696</code> (PATIENT_ID), <code>30</code> (<code>O</code>)<br>
+                <strong>LLM:</strong> <code>696</code> (PATIENT_ID), <span class="warn-val">30 (AGE)</span>
               </p>
             </div>
 
@@ -1912,20 +1902,95 @@
 
       <div class="slide-footer">
         <span>PhoBERT-CRF giảm gần 50% lỗi so với BiLSTM (667 vs 1.244) và chỉ bằng ~36% LLM Few-shot</span>
-        <span>Slide 11 / 12</span>
+        <span>Slide 11 / 13</span>
       </div>
     </section>
 
     <!-- =================================================================
-         SLIDE 12: TRADE-OFFS, LIMITATIONS & DEMO TRANSITION
+         SLIDE 12: LIMITATIONS OF THE 3 PARADIGMS
          ================================================================= -->
-    <section class="slide" data-title="Đánh đổi, Giới hạn &amp; Kết luận">
+    <section class="slide" data-title="Hạn chế của 3 nhánh mô hình">
       <div class="slide-header">
         <div>
-          <div class="slide-kicker">11 · Kết luận &amp; Triển khai</div>
-          <h2 class="slide-title-text">Đánh đổi Triển khai, Giới hạn &amp; Chuyển sang Demo</h2>
+          <div class="slide-kicker">11 · Hạn chế theo nhánh mô hình</div>
+          <h2 class="slide-title-text">Hạn chế &amp; thách thức của 3 trường phái mô hình</h2>
         </div>
-        <span class="slide-tag">Deployment Trade-off</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-3" style="flex: 1;">
+          <div class="card card-accent-top" style="gap: 8px;">
+            <div>
+              <div class="slide-kicker" style="color: var(--navy);">Nhánh 1 · Học tuần tự từ đầu</div>
+              <h3>BiLSTM-CRF</h3>
+              <div class="chip-list" style="margin-top: 4px;">
+                <span class="chip">F1 92.63%</span>
+                <span class="chip" style="color: var(--red); border-color: #FCA5A5;">OOV 80.83%</span>
+                <span class="chip">3.11 ms</span>
+              </div>
+            </div>
+            <ul style="margin-top: 4px; gap: 7px;">
+              <li><strong>Suy giảm mạnh trên từ OOV (-13.3%):</strong> In-Vocab đạt <code>94.13%</code> nhưng OOV tụt còn <code>80.83%</code> do phụ thuộc từ vựng <code>train</code>; lỗi chủ đạo là <strong>bỏ sót (436 FN)</strong>.</li>
+              <li><strong>Thiếu biểu diễn ngữ cảnh sâu:</strong> Khó phân biệt các nhãn cần hiểu ngữ nghĩa rộng như <code>JOB</code> (<code>65.06%</code>), <code>SYMPTOM</code> (<code>84.18%</code>) và <code>ORG</code> (<code>84.97%</code>).</li>
+              <li><strong>Nhạy với tách từ:</strong> Mức từ chịu ảnh hưởng trực tiếp nếu công cụ tách từ tiếng Việt cắt sai tên riêng/thuật ngữ mới.</li>
+            </ul>
+          </div>
+
+          <div class="card card-green-top" style="gap: 8px;">
+            <div>
+              <div class="slide-kicker" style="color: var(--green);">Nhánh 2 · Pretrained Transformer</div>
+              <h3>PhoBERT-CRF &amp; XLM-R</h3>
+              <div class="chip-list" style="margin-top: 4px;">
+                <span class="chip">F1 95.93%</span>
+                <span class="chip">OOV 92.54%</span>
+                <span class="chip">8.20 ms</span>
+              </div>
+            </div>
+            <ul style="margin-top: 4px; gap: 7px;">
+              <li><strong>Phụ thuộc lớn vào fine-tuning có nhãn:</strong> Đóng băng backbone làm F1 rơi <strong>-9.56%</strong> xuống <code>86.37%</code>; đổi miền hoặc bộ nhãn mới phải gán nhãn và huấn luyện lại.</li>
+              <li><strong>Chi phí tài nguyên &amp; tách từ:</strong> Cần GPU để fine-tune ~15–31 phút; PhoBERT mức từ vẫn phụ thuộc bước tách từ tiền xử lý.</li>
+              <li><strong>Hấp thụ thiên lệch tập train:</strong> Dễ học khớp luôn quy ước ngầm/nhiễu của annotator, làm giảm tính linh hoạt khi quy ước gán nhãn thay đổi.</li>
+            </ul>
+          </div>
+
+          <div class="card card-orange-top" style="gap: 8px;">
+            <div>
+              <div class="slide-kicker" style="color: var(--accent);">Nhánh 3 · In-Context Learning</div>
+              <h3>LLM (Gemini 3.5 Flash-Lite)</h3>
+              <div class="chip-list" style="margin-top: 4px;">
+                <span class="chip">F1 89.55%</span>
+                <span class="chip">OOV 87.56%</span>
+                <span class="chip" style="color: var(--red); border-color: #FCA5A5;">415.7 ms</span>
+              </div>
+            </div>
+            <ul style="margin-top: 4px; gap: 7px;">
+              <li><strong>Lệch quy ước cắt biên &amp; phạm vi nhãn:</strong> Không fine-tune nên dễ gán thừa ngoài phạm vi bệnh nhân (<strong>686 FP</strong>, <code>JOB</code> chỉ <code>58.93%</code>) và lệch biên (<strong>423 ca</strong>).</li>
+              <li><strong>Bản chất sinh chuỗi autoregressive:</strong> Dễ đọc lướt bỏ sót thực thể ở câu dài/batch lớn — <strong>550 FN</strong>, khác với CRF xét đồng thời từng token 2 chiều.</li>
+              <li><strong>Chi phí &amp; độ ổn định vận hành:</strong> Độ trễ gấp ~50× PhoBERT, phụ thuộc API/rate-limit và có dao động kết quả giữa các lần gọi.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout-accent" style="font-size: 13px; padding: 10px 14px;">
+          <strong>Góc nhìn thực nghiệm bổ sung:</strong> (1) Một phần lỗi FP/lệch biên của LLM thực chất đến từ <strong>nhiễu nhãn / thiếu nhất quán trong Gold</strong> của PhoNER_COVID19 (LLM đúng về ngữ nghĩa nhưng khác quy ước annotator). (2) Kiểm chứng trên <strong>50 câu lỗi ngẫu nhiên</strong> cho thấy nút thắt không nằm ở parser (<code>+0.00%</code>) mà ở thiếu ví dụ sát ngữ cảnh: áp dụng <strong>Dynamic Few-Shot (k-NN từ <code>train</code>)</strong> giúp tăng ngay <strong>+3.61% F1</strong> (<code>81.33% → 84.94%</code>), giảm 20% số sự kiện lỗi.
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Mỗi nhánh có vùng tối ưu riêng: tốc độ (BiLSTM) · độ chính xác chuẩn hóa (PhoBERT) · linh hoạt zero-training &amp; OOV (LLM)</span>
+        <span>Slide 12 / 13</span>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         SLIDE 13: TRADE-OFFS, LIMITATIONS & DEMO TRANSITION
+         ================================================================= -->
+    <section class="slide" data-title="Đánh đổi, giới hạn &amp; kết luận">
+      <div class="slide-header">
+        <div>
+          <div class="slide-kicker">12 · Kết luận &amp; triển khai</div>
+          <h2 class="slide-title-text">Đánh đổi triển khai, giới hạn &amp; demo</h2>
+        </div>
       </div>
 
       <div class="slide-body">
@@ -1934,18 +1999,18 @@
             <div class="slide-kicker" style="color: var(--green);">Mô hình chính (GPU)</div>
             <h3>PhoBERT-CRF</h3>
             <p><strong>95.93% F1 · 92.54% OOV · 8.20 ms</strong></p>
-            <p style="margin-top: 6px; font-size: 13px;">Chất lượng toàn diện nhất, ít lỗi nhất (667), nhẹ bằng 1/2 XLM-R. Phù hợp hệ thống trích xuất chuẩn mực.</p>
+            <p style="margin-top: 6px; font-size: 13px;">Chất lượng toàn diện nhất, ít lỗi nhất với 667 lỗi, nhẹ bằng 1/2 XLM-R. Phù hợp hệ thống trích xuất chuẩn mực.</p>
           </div>
 
           <div class="card card-accent-top">
             <div class="slide-kicker" style="color: var(--navy);">Môi trường biên / CPU</div>
             <h3>BiLSTM-CRF</h3>
             <p><strong>92.63% F1 · 4.24M params · 3.11 ms</strong></p>
-            <p style="margin-top: 6px; font-size: 13px;">Nhỏ hơn PhoBERT ~31.7×, độ trễ thấp nhất. Phù hợp thiết bị hạn chế tài nguyên khi chấp nhận đánh đổi ~3.3% F1 (chủ yếu OOV).</p>
+            <p style="margin-top: 6px; font-size: 13px;">Nhỏ hơn PhoBERT ~31.7×, độ trễ thấp nhất. Phù hợp thiết bị hạn chế tài nguyên khi chấp nhận đánh đổi ~3.3% F1 chủ yếu ở OOV.</p>
           </div>
 
           <div class="card card-orange-top">
-            <div class="slide-kicker" style="color: var(--accent);">Khởi tạo nhanh (Zero-training)</div>
+            <div class="slide-kicker" style="color: var(--accent);">Khởi tạo nhanh · Zero-training</div>
             <h3>LLM Few-shot</h3>
             <p><strong>89.55% F1 · 87.56% OOV · 415.65 ms</strong></p>
             <p style="margin-top: 6px; font-size: 13px;">Không cần dữ liệu huấn luyện, xử lý từ lạ tốt hơn BiLSTM, nhưng độ trễ API cao và cần kiểm soát biên chặt hơn.</p>
@@ -1954,22 +2019,19 @@
 
         <div class="grid-2" style="flex: 1;">
           <div class="card">
-            <h3>Giới hạn hiện tại &amp; Hướng phát triển</h3>
+            <h3>Giới hạn hiện tại &amp; hướng phát triển</h3>
             <ul>
-              <li><strong>Phạm vi miền:</strong> PhoNER_COVID19 tập trung vào bản tin dịch tễ và mất cân bằng nhãn (<code>JOB</code> chỉ 173 mẫu test) → mở rộng sang miền báo chí/mạng xã hội.</li>
+              <li><strong>Phạm vi miền:</strong> PhoNER_COVID19 tập trung vào bản tin dịch tễ và mất cân bằng nhãn khi <code>JOB</code> chỉ có 173 mẫu test → mở rộng sang miền báo chí/mạng xã hội.</li>
               <li><strong>Đánh giá 1 hạt giống:</strong> Các thử nghiệm dùng <code>seed=42</code> → lặp lại đa hạt giống để báo cáo khoảng tin cậy.</li>
-              <li><strong>Phụ thuộc tách từ:</strong> Nhánh mức từ (PhoBERT/BiLSTM) nhạy với lỗi tách từ trên tên riêng/thuật ngữ mới.</li>
+              <li><strong>Phụ thuộc tách từ:</strong> Nhánh mức từ như PhoBERT và BiLSTM nhạy với lỗi tách từ trên tên riêng/thuật ngữ mới.</li>
             </ul>
           </div>
 
           <div class="card-navy" style="display: flex; flex-direction: column; justify-content: space-between;">
             <div>
               <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #FDBA74; font-weight: 800;">Phần tiếp theo</div>
-              <h3 style="font-size: 22px; margin-top: 4px; color: #FFFFFF;">Demo Trực tiếp — Streamlit Web App</h3>
-              <p style="margin-top: 8px; color: #E2E8F0; font-size: 13.5px;">Chạy suy luận song song <strong>BiLSTM-CRF</strong>, <strong>PhoBERT-CRF</strong> và <strong>Gemini 3.5 Flash Lite</strong> trên cùng câu tiếng Việt bất kỳ (<code>app/app.py</code>) để quan sát trực tiếp tốc độ và khác biệt dự đoán.</p>
-            </div>
-            <div style="border-top: 1px solid #35527E; padding-top: 10px; font-size: 13px; color: #CBD5E1;">
-              <strong>Cảm ơn thầy đã lắng nghe!</strong> &nbsp;·&nbsp; Sẵn sàng trả lời câu hỏi &amp; chạy Demo.
+              <h3 style="font-size: 22px; margin-top: 4px; color: #FFFFFF;">Demo trực tiếp — Streamlit Web App</h3>
+              <p style="margin-top: 8px; color: #E2E8F0; font-size: 13.5px;">Chạy suy luận song song <strong>BiLSTM-CRF</strong>, <strong>PhoBERT-CRF</strong> và <strong>Gemini 3.5 Flash Lite</strong> trên cùng câu tiếng Việt bất kỳ để quan sát trực tiếp tốc độ và khác biệt dự đoán.</p>
             </div>
           </div>
         </div>
@@ -1977,7 +2039,7 @@
 
       <div class="slide-footer">
         <span>Nguyễn Minh Huy · Nguyễn Công Anh · Nguyễn Hoàng Công — UET, VNU</span>
-        <span>Slide 12 / 12</span>
+        <span>Slide 13 / 13</span>
       </div>
     </section>
 
@@ -1987,7 +2049,7 @@
 <!-- HUD Controls -->
 <div class="hud" aria-label="Điều khiển slide">
   <button type="button" id="btnPrev" title="Slide trước (←)">←</button>
-  <span class="hud-counter" id="hudCounter">01 / 12</span>
+  <span class="hud-counter" id="hudCounter">01 / 13</span>
   <button type="button" id="btnNext" title="Slide tiếp (→ / Space)">→</button>
   <button type="button" id="btnGrid" title="Xem tổng quan (G)">Lưới slide (G)</button>
   <button type="button" id="btnFull" title="Toàn màn hình (F)">Toàn màn hình (F)</button>
@@ -2002,7 +2064,7 @@
 <div class="overview-modal" id="overviewModal" role="dialog" aria-modal="true" aria-label="Tổng quan các slide">
   <div class="overview-header">
     <div>
-      <strong style="font-size: 18px; color: #FFFFFF;">Tổng quan 12 Slide</strong>
+      <strong style="font-size: 18px; color: #FFFFFF;">Tổng quan 13 slide</strong>
       <span style="font-size: 13px; color: #94A3B8; margin-left: 12px;">Click vào slide để chuyển nhanh · Nhấn G hoặc Esc để đóng</span>
     </div>
     <button type="button" id="btnCloseOverview" style="background:#C2410C; color:#FFF; border:none; padding:6px 14px; font-weight:700; cursor:pointer;">Đóng (Esc)</button>

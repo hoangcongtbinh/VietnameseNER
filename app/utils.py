@@ -138,6 +138,84 @@ def load_llm_json_predictions_index(path: str | Path) -> Dict[str, Tuple[List[st
     return index
 
 
+RANDOM_GROUP_OPTIONS: Dict[str, str] = {
+    "all": "🌐 Tất cả câu có thực thể",
+    "phobert_wins_bilstm": "🏆 PhoBERT thắng BiLSTM",
+    "phobert_wins_all": "👑 Chỉ riêng PhoBERT đúng",
+    "llm_wins_local": "🧠 Chỉ riêng LLM đúng",
+    "llm_error_vs_phobert": "⚠️ LLM sai / đoán thừa (PhoBERT đúng)",
+    "has_oov_entity": "🆕 Chứa thực thể OOV (từ mới)",
+    "all_wrong_hard": "🔥 Câu khó (cả 3 mô hình đều sai)",
+    "multi_entity_5plus": "🧩 Nhiều thực thể (≥ 5 thực thể)",
+    "all_correct": "✅ Cả 3 mô hình đều đúng chuẩn",
+    "tag:PATIENT_ID": "🏷️ Nhãn: PATIENT_ID (Mã bệnh nhân)",
+    "tag:LOCATION": "🏷️ Nhãn: LOCATION (Địa điểm)",
+    "tag:ORGANIZATION": "🏷️ Nhãn: ORGANIZATION (Tổ chức/Bệnh viện)",
+    "tag:SYMPTOM_AND_DISEASE": "🏷️ Nhãn: SYMPTOM_AND_DISEASE (Triệu chứng/Bệnh)",
+    "tag:DATE": "🏷️ Nhãn: DATE (Ngày tháng)",
+    "tag:NAME": "🏷️ Nhãn: NAME (Tên riêng)",
+    "tag:AGE": "🏷️ Nhãn: AGE (Độ tuổi)",
+    "tag:JOB": "🏷️ Nhãn: JOB (Nghề nghiệp)",
+    "tag:TRANSPORTATION": "🏷️ Nhãn: TRANSPORTATION (Phương tiện)",
+    "tag:GENDER": "🏷️ Nhãn: GENDER (Giới tính)",
+}
+
+
+def build_sentence_groups(
+    test_sentences: Sequence[Tuple[List[str], List[str]]],
+    bilstm_index: Dict[str, Tuple[List[str], List[str]]],
+    phobert_index: Dict[str, Tuple[List[str], List[str]]],
+    llm_index: Dict[str, Tuple[List[str], List[str]]],
+    train_vocab: Optional[set[str]] = None,
+) -> Dict[str, List[int]]:
+    """Phân nhóm chỉ số các câu test theo tình huống so sánh 3 mô hình và theo loại thực thể."""
+    groups: Dict[str, List[int]] = {k: [] for k in RANDOM_GROUP_OPTIONS}
+    vocab = train_vocab or set()
+
+    for idx, (toks, gold) in enumerate(test_sentences):
+        groups["all"].append(idx)
+        key = normalize_lookup_key(" ".join(toks))
+
+        bi_tags = bilstm_index.get(key, ([], []))[1]
+        pho_tags = phobert_index.get(key, ([], []))[1]
+        llm_tags = llm_index.get(key, ([], []))[1]
+
+        bi_ok = bool(bi_tags) and (bi_tags == gold)
+        pho_ok = bool(pho_tags) and (pho_tags == gold)
+        llm_ok = bool(llm_tags) and (llm_tags == gold)
+
+        if bi_ok and pho_ok and llm_ok:
+            groups["all_correct"].append(idx)
+        if pho_ok and not bi_ok:
+            groups["phobert_wins_bilstm"].append(idx)
+        if pho_ok and not bi_ok and not llm_ok:
+            groups["phobert_wins_all"].append(idx)
+        if llm_ok and not bi_ok and not pho_ok:
+            groups["llm_wins_local"].append(idx)
+        if pho_ok and not llm_ok:
+            groups["llm_error_vs_phobert"].append(idx)
+        if not bi_ok and not pho_ok and not llm_ok:
+            groups["all_wrong_hard"].append(idx)
+
+        if vocab and any(t != "O" and w.lower() not in vocab for w, t in zip(toks, gold)):
+            groups["has_oov_entity"].append(idx)
+
+        ent_types: set[str] = set()
+        ent_count = 0
+        for t in gold:
+            if t.startswith("B-"):
+                ent_count += 1
+                ent_types.add(t[2:])
+        if ent_count >= 5:
+            groups["multi_entity_5plus"].append(idx)
+        for et in ent_types:
+            gk = f"tag:{et}"
+            if gk in groups:
+                groups[gk].append(idx)
+
+    return groups
+
+
 def get_color_for_tag(tag: str) -> Dict[str, str]:
     clean_tag = re.sub(r"^[BI]-", "", tag).upper()
     return TAG_COLORS.get(clean_tag, DEFAULT_COLOR)
