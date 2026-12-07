@@ -63,16 +63,17 @@
     .stage {
       position: fixed;
       inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      overflow: hidden;
       background-color: #FFFFFF;
     }
 
     .deck-viewport {
-      position: relative;
+      position: absolute;
+      top: 50%;
+      left: 50%;
       width: var(--slide-w);
       height: var(--slide-h);
+      transform: translate(-50%, -50%) scale(1);
       transform-origin: center center;
     }
 
@@ -846,6 +847,9 @@
         background-color: #FFFFFF;
       }
       .deck-viewport {
+        position: static;
+        top: auto;
+        left: auto;
         transform: none !important;
         width: auto;
         height: auto;
@@ -2072,7 +2076,7 @@
       const scaleX = window.innerWidth / 1280;
       const scaleY = window.innerHeight / 720;
       const scale = Math.min(scaleX, scaleY);
-      viewport.style.transform = 'scale(' + scale + ')';
+      viewport.style.transform = 'translate(-50%, -50%) scale(' + scale + ')';
     }
 
     function pad(n) {
