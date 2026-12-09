@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 import unicodedata
@@ -18,6 +19,47 @@ PAD, UNK = "<PAD>", "<UNK>"
 def normalize_text(s: str) -> str:
     """Chuẩn hóa Unicode NFC + bỏ khoảng trắng thừa."""
     return unicodedata.normalize("NFC", s).strip()
+
+
+_ABBREV_RE = re.compile(
+    r"(?:^|\s)(?:TP|TX|TT|BS|TS|ThS|GS|PGS|Mr|Mrs|Ms|Dr|St|No|P|Q|H|X|[A-ZÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ])\.$"
+)
+_SENT_SPLIT_RE = re.compile(
+    r"(?<=[.!?…])\s+(?=[A-ZÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ0-9\"“‘(\[])"
+)
+
+
+def split_vietnamese_sentences(text: str) -> List[str]:
+    """
+    Tách đoạn văn tiếng Việt thành danh sách các câu đơn,
+    tránh cắt nhầm tên viết tắt (N.V.V., TP. HCM, BS., TS., ...).
+    """
+    text = normalize_text(text)
+    if not text:
+        return []
+
+    sentences: List[str] = []
+    for para in re.split(r"\r?\n+", text):
+        para = para.strip()
+        if not para:
+            continue
+        parts = _SENT_SPLIT_RE.split(para)
+        buf = ""
+        for part in parts:
+            part = part.strip()
+            if not part:
+                continue
+            if buf:
+                if _ABBREV_RE.search(buf):
+                    buf = f"{buf} {part}"
+                else:
+                    sentences.append(buf)
+                    buf = part
+            else:
+                buf = part
+        if buf:
+            sentences.append(buf)
+    return sentences
 
 
 def iob1_to_iob2(tags: Sequence[str]) -> List[str]:

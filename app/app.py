@@ -18,7 +18,9 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from app.utils import (
+    RANDOM_GROUP_OPTIONS,
     TAG_COLORS,
+    build_sentence_groups,
     get_card_badge_and_body,
     load_llm_json_predictions_index,
     load_tsv_predictions_index,
@@ -34,7 +36,7 @@ from src.llm_experiments.run_llm_eval import AVAILABLE_MODELS, DEFAULT_MODEL_ID
 
 load_dotenv()
 
-# Mô tả nhãn thực thể tiếng Việt trực quan
+# Mô tả 10 nhãn thực thể chuẩn của bộ PhoNER-COVID19
 TAG_DESCRIPTIONS: Dict[str, str] = {
     "ORGANIZATION": "Tổ chức, doanh nghiệp, cơ quan, trường học, bệnh viện",
     "LOCATION": "Địa điểm, tỉnh/thành phố, quận/huyện, quốc gia",
@@ -46,10 +48,6 @@ TAG_DESCRIPTIONS: Dict[str, str] = {
     "JOB": "Nghề nghiệp, vị trí công tác",
     "TRANSPORTATION": "Phương tiện di chuyển, số hiệu chuyến xe/bay",
     "GENDER": "Giới tính (nam, nữ)",
-    "PER": "Thực thể Người (Chuẩn VLSP NER)",
-    "LOC": "Địa danh, địa điểm (Chuẩn VLSP NER)",
-    "ORG": "Tổ chức, đoàn thể (Chuẩn VLSP NER)",
-    "MISC": "Thực thể hỗn hợp / khác (Chuẩn VLSP NER)",
 }
 
 # Cấu hình giao diện Streamlit: Bỏ sidebar, hiển thị full-width
@@ -423,6 +421,31 @@ def get_precomputed_llm_index(shot_type: str) -> Dict[str, Tuple[List[str], List
     return load_llm_json_predictions_index(ROOT_DIR / "outputs" / fname)
 
 
+@st.cache_data
+def load_train_vocab() -> set[str]:
+    """Đọc tập từ vựng train (thuần Python) để xác định các câu chứa thực thể OOV."""
+    train_path = ROOT_DIR / "data" / "processed" / "word" / "train.conll"
+    if not train_path.exists():
+        train_path = ROOT_DIR / "data" / "processed" / "syllable" / "train.conll"
+    if not train_path.exists():
+        return set()
+    train_sents = read_conll_light(train_path)
+    return {w.lower() for toks, _ in train_sents for w in toks}
+
+
+@st.cache_data
+def get_sentence_groups(shot_type: str) -> Dict[str, List[int]]:
+    """Phân nhóm câu test theo tình huống so sánh 3 mô hình và theo loại thực thể (lazy-cached)."""
+    sents = load_test_sentences()
+    return build_sentence_groups(
+        test_sentences=sents,
+        bilstm_index=get_precomputed_bilstm_index(),
+        phobert_index=get_precomputed_phobert_index(),
+        llm_index=get_precomputed_llm_index(shot_type),
+        train_vocab=load_train_vocab(),
+    )
+
+
 # Khởi tạo state mặc định cho cấu hình mô hình LLM, chiến lược prompting và chế độ chạy
 if "selected_model_id" not in st.session_state:
     st.session_state["selected_model_id"] = DEFAULT_MODEL_ID
@@ -432,6 +455,9 @@ if "shot_type" not in st.session_state:
 
 if "inference_mode" not in st.session_state:
     st.session_state["inference_mode"] = "live"
+
+if "random_group" not in st.session_state:
+    st.session_state["random_group"] = "all"
 
 # Kích hoạt nạp ngầm 2 mô hình local song song với việc vẽ giao diện
 model_loader = get_model_loader()
@@ -567,24 +593,73 @@ if st.session_state.get("prev_model_cfg") != current_cfg:
     st.session_state["llm_card_result"] = None
     st.session_state["prev_model_cfg"] = current_cfg
 
-# Thanh điều khiển: Tiêu đề + Nút Random + Nút Cài Đặt (Popover) co gọn tự nhiên
-col_label, col_random, col_settings = st.columns([7.0, 1.2, 1.2], gap="small", vertical_alignment="bottom")
+def _pick_random_sentence(group_key: str) -> None:
+    """Chọn ngẫu nhiên 1 câu theo nhóm đã chọn (tránh trùng câu đang hiển thị)."""
+    if not test_sentences:
+        return
+    if group_key == "all":
+        candidate_indices = list(range(len(test_sentences)))
+    elif group_key.startswith("tag:"):
+        target_tag = group_key[4:]
+        candidate_indices = [
+            i
+            for i, (_, tags) in enumerate(test_sentences)
+            if any(t == f"B-{target_tag}" for t in tags)
+        ]
+    else:
+        groups = get_sentence_groups(shot_type)
+        candidate_indices = groups.get(group_key) or list(range(len(test_sentences)))
+
+    if not candidate_indices:
+        candidate_indices = list(range(len(test_sentences)))
+
+    cur_key = normalize_lookup_key(st.session_state.get("input_text", ""))
+    if len(candidate_indices) > 1:
+        filtered = [
+            i
+            for i in candidate_indices
+            if normalize_lookup_key(" ".join(test_sentences[i][0])) != cur_key
+        ]
+        if filtered:
+            candidate_indices = filtered
+
+    picked_idx = random.choice(candidate_indices)
+    tokens, tags = test_sentences[picked_idx]
+    raw_sentence_text = " ".join(tokens).replace("_", " ")
+    st.session_state["input_text"] = raw_sentence_text
+    st.session_state["ground_truth"] = (tokens, tags)
+    # Chế độ Live: không tự gọi API khi bấm Random; chế độ JSON: tự hiện kết quả ngay
+    st.session_state["has_run_comparison"] = st.session_state.get("inference_mode") == "json"
+    st.session_state["bilstm_card_result"] = None
+    st.session_state["phobert_card_result"] = None
+    st.session_state["llm_card_result"] = None
+    st.rerun()
+
+
+# Thanh điều khiển: Tiêu đề + Chọn nhóm Random + Nút Random + Nút Cài Đặt (Popover)
+col_label, col_group, col_random, col_settings = st.columns(
+    [4.0, 3.6, 1.2, 1.2], gap="small", vertical_alignment="bottom"
+)
 with col_label:
-    st.markdown("##### 📝 Nhập câu văn bản tiếng Việt cần nhận dạng thực thể:")
+    st.markdown("##### 📝 Nhập câu văn bản tiếng Việt:")
+with col_group:
+    group_keys = list(RANDOM_GROUP_OPTIONS.keys())
+    cur_group = st.session_state.get("random_group", "all")
+    group_idx = group_keys.index(cur_group) if cur_group in group_keys else 0
+    selected_random_group = st.selectbox(
+        "Nhóm câu Random",
+        label_visibility="collapsed",
+        options=group_keys,
+        index=group_idx,
+        format_func=lambda k: RANDOM_GROUP_OPTIONS[k],
+        key="main_random_group_select",
+        help="Chọn nhóm câu muốn lấy khi bấm '🎲 Random' (theo tình huống so sánh 3 mô hình hoặc theo loại thực thể NER).",
+    )
+    if selected_random_group != st.session_state.get("random_group"):
+        st.session_state["random_group"] = selected_random_group
 with col_random:
-    if st.button("🎲 Random", use_container_width=True, help="Lấy ngẫu nhiên 1 câu thực tế từ file test.conll"):
-        if test_sentences:
-            rand_sent = random.choice(test_sentences)
-            tokens, tags = rand_sent
-            raw_sentence_text = " ".join(tokens).replace("_", " ")
-            st.session_state["input_text"] = raw_sentence_text
-            st.session_state["ground_truth"] = (tokens, tags)
-            # Tuyệt đối không gọi mô hình hay thuật toán khi bấm Random
-            st.session_state["has_run_comparison"] = False
-            st.session_state["bilstm_card_result"] = None
-            st.session_state["phobert_card_result"] = None
-            st.session_state["llm_card_result"] = None
-            st.rerun()
+    if st.button("🎲 Random", use_container_width=True, help="Lấy ngẫu nhiên 1 câu thuộc nhóm đang chọn từ test.conll"):
+        _pick_random_sentence(st.session_state.get("random_group", "all"))
 with col_settings:
     with st.popover("⚙️ Cài Đặt", use_container_width=True, help="Mở popup cài đặt mô hình LLM và chiến lược prompting"):
         st.markdown("#### ⚙️ Cài Đặt Mô Hình LLM")
@@ -751,15 +826,7 @@ with col_run:
             type="primary",
             use_container_width=True,
         ):
-            if test_sentences:
-                rand_sent = random.choice(test_sentences)
-                tokens, tags = rand_sent
-                st.session_state["input_text"] = " ".join(tokens).replace("_", " ")
-                st.session_state["ground_truth"] = (tokens, tags)
-                st.session_state["bilstm_card_result"] = None
-                st.session_state["phobert_card_result"] = None
-                st.session_state["llm_card_result"] = None
-                st.rerun()
+            _pick_random_sentence(st.session_state.get("random_group", "all"))
 if btn_predict:
     st.session_state["has_run_comparison"] = True
 
@@ -1115,8 +1182,8 @@ with col3:
 # ----------------------------------------------------
 st.markdown("---")
 tag_items_html = []
-for tag_name, color in TAG_COLORS.items():
-    desc = TAG_DESCRIPTIONS.get(tag_name, "Nhãn thực thể")
+for tag_name, desc in TAG_DESCRIPTIONS.items():
+    color = TAG_COLORS[tag_name]
     tag_items_html.append(
         f'<div style="background: var(--ner-surface-subtle); border: 1px solid var(--ner-card-border); border-radius: 8px; padding: 9px 12px; '
         f'display: flex; align-items: center; justify-content: space-between; gap: 10px;">'
@@ -1133,7 +1200,7 @@ legend_box_html = f"""
         <span>🎨 BẢNG CHÚ THÍCH NHÃN THỰC THỂ</span>
     </div>
     <p style="font-size: 0.86rem; color: var(--ner-text-secondary); margin-bottom: 16px;">
-        Quy chuẩn mã màu cho từng loại thực thể được nhận dạng trong văn bản (áp dụng cho tập PhoNER-COVID19 và VLSP NER):
+        Quy chuẩn mã màu cho 10 loại thực thể được nhận dạng trong văn bản (tập PhoNER-COVID19):
     </p>
     <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px;">
         {''.join(tag_items_html)}
@@ -1142,20 +1209,3 @@ legend_box_html = f"""
 """
 st.markdown(strip_indent(legend_box_html), unsafe_allow_html=True)
 
-# ----------------------------------------------------
-# BẢNG TỔNG HỢP SO SÁNH 3 TRƯỜNG PHÁI
-# ----------------------------------------------------
-st.markdown("---")
-st.subheader("📊 Bảng Đối So Sánh 3 Trường Phái Kỹ Thuật")
-
-comp_table = """
-| Tiêu Chí So Sánh | 1. BiLSTM-CRF (From Scratch) | 2. PhoBERT-CRF (Pretrained) | 3. LLM (In-Context Learning) |
-| :--- | :--- | :--- | :--- |
-| **Cách tiếp cận** | Huấn luyện từ đầu (Word + Char-CNN + CRF) | Tinh chỉnh `vinai/phobert-base-v2` + CRF (mức từ) | Prompting Few-shot (`gemini-3.5-flash-lite`) |
-| **Độ trễ suy luận** | **Siêu nhanh (~3.11 ms/câu)** | Nhanh (~8.20 ms/câu trên GPU) | Chậm (~415.65 ms/câu qua API) |
-| **Tài nguyên yêu cầu** | Rất nhẹ (~4.24M tham số, chạy tốt trên CPU) | Trung bình (~134.42M tham số, tối ưu với GPU) | Cần API Cloud hoặc GPU lớn |
-| **Span F1 (Thực tế)** | **92.63%** *(P: 93.05% / R: 92.20%, 3.000 câu)* | **95.93%** *(P: 95.87% / R: 95.99%, 3.000 câu)* | **89.55%** *(P: 89.04% / R: 90.07%, 3.000 câu)* |
-| **Xử lý OOV (Từ mới)** | Khá (**80.83% F1** vs In-Vocab 94.13%) | **Tốt nhất (92.54% F1** vs In-Vocab 96.39%) | Tốt (**87.56% F1** vs In-Vocab 89.81%) |
-| **Rủi ro chính** | Giảm Recall trên từ OOV (76.82% R) & bỏ sót (436 FN) | Lệch biên (192 lỗi) & phụ thuộc tách từ đầu vào | Đoán thừa / Hallucination (686 FP) & lệch biên (423 lỗi) |
-"""
-st.markdown(comp_table)
