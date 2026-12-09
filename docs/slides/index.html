@@ -1004,7 +1004,7 @@
       <div class="slide-header">
         <div>
           <div class="slide-kicker">02 · Thiết kế nghiên cứu</div>
-          <h2 class="slide-title-text">Đối chiếu 3 trường phái &amp; đóng góp chính</h2>
+          <h2 class="slide-title-text">Ba trường phái chính</h2>
         </div>
       </div>
 
@@ -1041,26 +1041,7 @@
           </div>
         </div>
 
-        <div class="card-navy" style="padding: 14px 20px;">
-          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;">
-            <div>
-              <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #93C5FD; font-weight: 700;">Đóng góp 1</div>
-              <div style="font-size: 13.5px; margin-top: 3px;">Pipeline chuẩn hóa NFC, IOB1→IOB2 lũy đẳng &amp; chống rò rỉ dữ liệu.</div>
-            </div>
-            <div>
-              <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #93C5FD; font-weight: 700;">Đóng góp 2</div>
-              <div style="font-size: 13.5px; margin-top: 3px;">Tự cài đặt BiLSTM-CRF &amp; TransformerNER với 58 unit tests toàn repo đạt 100%.</div>
-            </div>
-            <div>
-              <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #93C5FD; font-weight: 700;">Đóng góp 3</div>
-              <div style="font-size: 13.5px; margin-top: 3px;">Đánh giá đủ 3.000 câu LLM &amp; phân tách In-Vocab vs OOV thống nhất.</div>
-            </div>
-            <div>
-              <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #FDBA74; font-weight: 700;">Đóng góp 4</div>
-              <div style="font-size: 13.5px; margin-top: 3px;">Ứng dụng Web Demo Streamlit suy luận song song 3 trường phái.</div>
-            </div>
-          </div>
-        </div>
+
       </div>
 
       <div class="slide-footer">
@@ -1167,7 +1148,7 @@
           <div class="card card-accent-top" style="gap: 10px;">
             <h3>4 quy tắc chung dễ gây lệch biên</h3>
             <ul style="gap: 9px;">
-              <li><strong>Gắn với bệnh nhân có định danh tại Việt Nam:</strong> Chỉ gán thực thể của bệnh nhân hoặc người tiếp xúc trực tiếp; không gán bác sĩ phát ngôn, báo chí và nghề chung chung như <em>nhân viên</em>, <em>y bác sĩ</em>.</li>
+              <li><strong>Gắn với bệnh nhân:</strong> Chỉ gán thực thể của bệnh nhân hoặc người tiếp xúc trực tiếp; không gán bác sĩ phát ngôn, báo chí và nghề chung chung như <em>nhân viên</em>, <em>y bác sĩ</em>.</li>
               <li><strong>Ưu tiên span dài nhất khi chồng lấn:</strong> Gán cả cụm <code>quán bún bà P.T.A.</code> là <code>LOCATION</code> thay vì tách <code>P.T.A.</code> thành <code>NAME</code>.</li>
               <li><strong>Tách riêng từng cấp &amp; khoảng:</strong> Địa chỉ tách từng cấp hành chính kèm từ loại như <code>phường</code>, <code>quận</code>, <code>thành phố</code>; tách khoảng <code>BN990-993</code> thành <code>BN990</code>, <code>993</code> và <code>1-6/8</code> thành <code>1</code>, <code>6/8</code>.</li>
               <li><strong>Cắt biên chặt &amp; loại trừ phủ định:</strong> <code>PATIENT_ID</code> chỉ lấy số <code>416</code>; <code>AGE</code> bỏ chữ <em>tuổi</em>; <code>NAME</code> bỏ danh xưng; <code>TRANSPORTATION</code> chỉ lấy số hiệu <code>JL751</code>; <code>SYMPTOM</code> bỏ tên virus và phủ định như <em>không ho</em>.</li>
@@ -1375,7 +1356,7 @@
       <div class="slide-header">
         <div>
           <div class="slide-kicker">07 · Phương pháp — Nhánh 3</div>
-          <h2 class="slide-title-text">Học trong ngữ cảnh với LLM (Gemini 3.5 Flash Lite)</h2>
+          <h2 class="slide-title-text">LLM (Gemini 3.5 Flash Lite)</h2>
         </div>
       </div>
 
@@ -2141,7 +2122,7 @@
           <div class="card-navy" style="display: flex; flex-direction: column; justify-content: space-between;">
             <div>
               <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #FDBA74; font-weight: 800;">Phần tiếp theo</div>
-              <h3 style="font-size: 22px; margin-top: 4px; color: #FFFFFF;">Demo trực tiếp — Streamlit Web App</h3>
+              <h3 style="font-size: 22px; margin-top: 4px; color: #FFFFFF;">Demo trực tiếp</h3>
               <p style="margin-top: 8px; color: #E2E8F0; font-size: 13.5px;">Chạy suy luận song song <strong>BiLSTM-CRF</strong>, <strong>PhoBERT-CRF</strong> và <strong>Gemini 3.5 Flash Lite</strong> trên cùng câu tiếng Việt bất kỳ để quan sát trực tiếp tốc độ và khác biệt dự đoán.</p>
             </div>
           </div>
@@ -2371,6 +2352,23 @@
           break;
       }
     });
+
+    let lastWheelTime = 0;
+    window.addEventListener('wheel', (e) => {
+      if (e.ctrlKey || lightbox.classList.contains('open') || overviewModal.classList.contains('open')) {
+        return;
+      }
+      if (Math.abs(e.deltaY) < 15) return;
+      e.preventDefault();
+      const now = Date.now();
+      if (now - lastWheelTime < 400) return;
+      lastWheelTime = now;
+      if (e.deltaY > 0) {
+        showSlide(current + 1);
+      } else {
+        showSlide(current - 1);
+      }
+    }, { passive: false });
 
     window.addEventListener('resize', fitSlide);
 
