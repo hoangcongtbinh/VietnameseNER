@@ -26,7 +26,7 @@ def analyze_split(name: str, path: Path):
     entity_counts = span_stats["entity_counts"]
 
     print(f"\n=======================================================")
-    print(f"📊 THỐNG KÊ TẬP DỮ LIỆU: {name.upper()} ({path.relative_to(ROOT_DIR)})")
+    print(f"THỐNG KÊ TẬP DỮ LIỆU: {name.upper()} ({path.relative_to(ROOT_DIR)})")
     print(f"=======================================================")
     print(f"• Số câu (Sentences):           {num_sents:,}")
     print(f"• Tổng số token (Tokens):       {len(all_tokens):,}")
@@ -37,7 +37,7 @@ def analyze_split(name: str, path: Path):
     print(f"• Độ dài câu lớn nhất (Max):    {max(lengths)}")
     print(f"• Số câu dài > 100 tokens:      {sum(1 for l in lengths if l > 100)} ({sum(1 for l in lengths if l > 100)/num_sents*100:.2f}%)")
 
-    print(f"\n🏷️  Phân bố nhãn thực thể (Entity Tags - Không tính 'O'):")
+    print(f"\nPhân bố nhãn thực thể (Entity Tags - Không tính 'O'):")
     print(f"   Tổng nhãn 'O': {tag_counter['O']:,} ({tag_counter['O']/len(all_tags)*100:.2f}%)")
     for t, c in sorted(entity_tags.items(), key=lambda x: -x[1]):
         pct = c / len(all_tags) * 100
@@ -51,8 +51,8 @@ def analyze_split(name: str, path: Path):
             if t.startswith("I-") and (prev == "O" or prev[2:] != t[2:]):
                 invalid_transitions += 1
             prev = t
-    print(f"\n🛡️  Kiểm tra BIO: Số chuyển tiếp I- không hợp lệ = {invalid_transitions}")
-    print(f"\n📦 Tổng số thực thể (Entity spans IOB2): {span_stats['num_entities']:,}")
+    print(f"\nKiểm tra BIO: Số chuyển tiếp I- không hợp lệ = {invalid_transitions}")
+    print(f"\nTổng số thực thể (Entity spans IOB2): {span_stats['num_entities']:,}")
     for ent_type, cnt in sorted(entity_counts.items(), key=lambda x: (-x[1], x[0])):
         print(f"   - {ent_type:<28}: {cnt:>6,}")
 
@@ -105,14 +105,14 @@ def main():
                 tokens = [t.lower() for toks, _ in sents for t in toks]
                 oov_tokens = [t for t in tokens if t not in train_vocab]
                 oov_rate = len(oov_tokens) / max(1, len(tokens)) * 100
-                print(f"\n🔍 Tỉ lệ từ ngoài từ vựng (OOV rate) của tập {split_name.capitalize()} ({level}) so với Train:")
+                print(f"\nTỉ lệ từ ngoài từ vựng (OOV rate) của tập {split_name.capitalize()} ({level}) so với Train:")
                 print(f"   {len(oov_tokens):,} / {len(tokens):,} tokens ({oov_rate:.2f}%)")
 
     out_path = ROOT_DIR / "outputs" / "dataset_stats.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(dataset_stats, f, ensure_ascii=False, indent=2)
-    print(f"\n💾 Đã xuất thống kê dữ liệu đầy đủ tại: {out_path}")
+    print(f"\nĐã xuất thống kê dữ liệu đầy đủ tại: {out_path}")
 
 
 if __name__ == "__main__":
