@@ -1,0 +1,19 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Train BiLSTM-CRF (1 epoch)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}\\scripts\\train_bilstm.py",
+            "args": ["--epochs", "1"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "justMyCode": true,
+            "python": "${workspaceFolder}\\.venv_cuda\\Scripts\\python.exe",
+            "env": {
+                "PYTHONUTF8": "1"
+            }
+        }
+    ]
+}
