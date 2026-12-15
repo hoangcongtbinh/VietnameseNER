@@ -1646,7 +1646,7 @@
             </table>
           </div>
 
-          <div class="fig-frame" onclick="openLightbox('../report/figures/fig_overall_f1_oov.png', 'So sánh Test Micro F1, Macro F1 và OOV F1')">
+          <div class="fig-frame" onclick="openLightbox(this)">
             <img src="../report/figures/fig_overall_f1_oov.png" alt="Biểu đồ so sánh Overall F1 và OOV F1">
             <div class="fig-caption">Click để phóng to · Đối chiếu Test F1 và OOV F1</div>
           </div>
@@ -1677,7 +1677,7 @@
 
       <div class="slide-body">
         <div class="grid-2-wide-right">
-          <div class="fig-frame" onclick="openLightbox('../report/figures/fig_llm_errors.png', 'Phân rã lỗi thực thể của mô hình LLM')">
+          <div class="fig-frame" onclick="openLightbox(this)">
             <img src="../report/figures/fig_llm_errors.png" alt="Phân rã lỗi LLM">
             <div class="fig-caption">Click để phóng to · Phân rã lỗi span trên LLM</div>
           </div>
@@ -1753,6 +1753,21 @@
     </section>
 
   </div>
+</div>
+
+<!-- HUD Controls -->
+<div class="hud hud-hidden" aria-label="Điều khiển slide">
+  <button type="button" id="btnPrev" title="Slide trước (←)">←</button>
+  <span class="hud-counter" id="hudCounter">01 / 12</span>
+  <button type="button" id="btnNext" title="Slide tiếp (→ / Space)">→</button>
+  <button type="button" id="btnGrid" title="Xem tổng quan (G)">Lưới slide (G)</button>
+  <button type="button" id="btnFull" title="Toàn màn hình (F)">Toàn màn hình (F)</button>
+</div>
+
+<!-- Flat Progress Bar -->
+<div class="progress-track" id="progressTrack" title="Click để nhảy đến vị trí slide">
+  <div class="progress-fill" id="progressFill"></div>
+</div>
 
 <!-- Slide Overview Modal -->
 <div class="overview-modal" id="overviewModal" role="dialog" aria-modal="true" aria-label="Tổng quan các slide">
