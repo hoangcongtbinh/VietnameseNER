@@ -31,7 +31,7 @@
 \maketitle
 
 \begin{abstract}
-Nhận dạng thực thể có tên là bài toán nền tảng trong xử lý ngôn ngữ tự nhiên tiếng Việt, đặc biệt ở các miền chuyên biệt như y tế và dịch tễ. Trong báo cáo này, nhóm triển khai và đối chiếu toàn diện ba trường phái tiếp cận trên toàn bộ tập kiểm thử chuẩn của bộ dữ liệu PhoNER\_COVID19 gồm 3.000 câu và 11.735 thực thể: mô hình gán nhãn chuỗi BiLSTM-CRF kết hợp Char-CNN tự cài đặt từ đầu; tinh chỉnh các mô hình ngôn ngữ tiền huấn luyện gồm PhoBERT ở mức từ và XLM-RoBERTa ở mức âm tiết lẫn mức từ với tầng đầu ra Linear và CRF; và đánh giá khả năng học trong ngữ cảnh của mô hình ngôn ngữ lớn Gemini 3.5 Flash Lite ở cả hai chế độ zero-shot và few-shot. Kết quả thực nghiệm trên cùng quy chuẩn đánh giá thống nhất cho thấy \texttt{phobert\_word\_crf\_best} đạt hiệu năng cao nhất với 95.93\% Micro-F1, 94.56\% Macro-F1 và 92.54\% OOV-F1, vượt qua \texttt{xlmr\_syllable\_crf} (95.51\%), \texttt{bilstm\_dropout\_05} (92.63\%), LLM Few-shot (89.55\%) và LLM Zero-shot (88.91\%). Các phân tích lỗi thực thể và thí nghiệm ablation đồng thời khẳng định vai trò bắt buộc của tinh chỉnh toàn mạng trên PhoBERT, tầm quan trọng của đặc trưng ký tự đối với BiLSTM-CRF, sự tương thích giữa SentencePiece và dữ liệu mức âm tiết trên XLM-RoBERTa, cũng như ưu thế xử lý từ lạ (87.56\% OOV-F1) nhưng hạn chế về độ chính xác biên của LLM.
+Nhận dạng thực thể có tên là bài toán nền tảng trong xử lý ngôn ngữ tự nhiên tiếng Việt, đặc biệt ở các miền chuyên biệt như y tế và dịch tễ. Trong báo cáo này, nhóm triển khai và đối chiếu toàn diện ba trường phái tiếp cận trên toàn bộ tập kiểm thử chuẩn của bộ dữ liệu PhoNER\_COVID19 gồm 3.000 câu và 11.735 thực thể: mô hình gán nhãn chuỗi BiLSTM-CRF kết hợp Char-CNN tự cài đặt từ đầu; tinh chỉnh các mô hình ngôn ngữ tiền huấn luyện gồm PhoBERT ở mức từ và XLM-RoBERTa ở mức âm tiết lẫn mức từ với tầng đầu ra Linear và CRF; và đánh giá mô hình ngôn ngữ lớn Gemini 3.5 Flash Lite ở ba chế độ (zero-shot, static few-shot, và dynamic few-shot dùng BM25 kết hợp gom cụm theo lô và \texttt{responseSchema}). Kết quả thực nghiệm trên cùng quy chuẩn đánh giá thống nhất cho thấy \texttt{phobert\_word\_crf\_best} đạt hiệu năng cao nhất với 95.93\% Micro-F1, 94.56\% Macro-F1 và 92.54\% OOV-F1, vượt qua \texttt{xlmr\_syllable\_crf} (95.51\%), \texttt{bilstm\_dropout\_05} (92.63\%), LLM Dynamic Few-shot (91.81\%), LLM Static Few-shot (89.55\%) và LLM Zero-shot (88.91\%). Các phân tích lỗi thực thể và thí nghiệm ablation đồng thời khẳng định vai trò bắt buộc của tinh chỉnh toàn mạng trên PhoBERT, tầm quan trọng của đặc trưng ký tự đối với BiLSTM-CRF, sự tương thích giữa SentencePiece và dữ liệu mức âm tiết trên XLM-RoBERTa, cũng như hiệu quả của truy xuất ví dụ động BM25 và gom cụm giúp LLM giảm 22.3\% tổng số lỗi và đạt 87.67\% OOV-F1.
 \end{abstract}
 
 \section{Giới thiệu}
@@ -47,7 +47,7 @@ Trong phạm vi đồ án môn học, nhóm thực hiện bốn đóng góp sau:
 \begin{itemize}
     \item Xây dựng pipeline dữ liệu chuẩn hóa dùng chung (chuẩn hóa Unicode NFC, chuyển đổi IOB1 sang IOB2 lũy đẳng, tách biệt từ điển theo tập huấn luyện) và tự cài đặt hoàn chỉnh kiến trúc BiLSTM-CRF (Char-CNN, Char-BiLSTM, Forward Log-Sum-Exp, giải mã Viterbi và ràng buộc BIO) kèm 27 kiểm thử đơn vị đạt 100\%.
     \item Thiết kế mô hình \texttt{TransformerNER} với cơ chế đồng bộ nhãn subword đầu tiên, khảo sát có kiểm soát các cấu hình PhoBERT và XLM-RoBERTa (Linear và CRF, đóng băng backbone, độ nhạy tốc độ học, mức từ và mức âm tiết) trên hạ tầng đánh giá thống nhất \texttt{seqeval} Strict IOB2 và Weights \& Biases.
-    \item Đánh giá LLM Gemini 3.5 Flash Lite ở cả hai chế độ zero-shot và few-shot trên toàn bộ 3.000 câu kiểm thử, đồng thời thực hiện phân tích lỗi ở cấp độ thực thể và đối chiếu trực diện với cả hai nhánh học sâu.
+    \item Đánh giá LLM Gemini 3.5 Flash Lite ở ba chế độ (zero-shot, static few-shot, và dynamic few-shot dùng BM25 kết hợp gom cụm theo lô) trên toàn bộ 2.000 câu phát triển và 3.000 câu kiểm thử, đồng thời phân tích lỗi ở cấp độ thực thể và đối chiếu trực diện với cả hai nhánh học sâu.
     \item Xây dựng ứng dụng Web Demo bằng Streamlit cho phép suy luận và so sánh trực quan song song cả ba trường phái trên cùng một câu đầu vào.
 \end{itemize}
 
@@ -96,7 +96,7 @@ Nhóm xây dựng lớp \texttt{TransformerNER} (\texttt{src/models/pretrained/t
 Từ $E_{\text{word}}$, mô hình hỗ trợ cả hai nhánh giải mã: Linear Head với hàm mất mát Cross-Entropy có che mặt nạ và Linear-Chain CRF dùng chung lớp CRF có ràng buộc IOB2. Quá trình huấn luyện sử dụng tối ưu hóa phân tầng với tốc độ học nhỏ cho backbone ($\{2, 3, 5\}\times 10^{-5}$) và tốc độ học $10^{-3}$ cho tầng phân loại hoặc CRF, miễn trừ weight decay cho tham số bias và LayerNorm. Bộ 8 kiểm thử đơn vị của nhánh này đạt 100\%.
 
 \subsection{Phân loại thực thể bằng LLM}
-Ở nhánh thứ ba (\texttt{src/llm\_experiments/}), nhóm thiết kế prompt bám sát quy ước gán nhãn PhoNER\_COVID19 cho từng loại thực thể: tách phần mã sau chữ bệnh nhân cho \texttt{PATIENT\_ID}; phân biệt \texttt{ORGANIZATION} và \texttt{LOCATION} đối với bệnh viện theo vai trò chủ ngữ hành động hay địa điểm; loại trừ tên virus và phương pháp điều trị khỏi \texttt{SYMPTOM\_AND\_DISEASE}. Ở chế độ few-shot, prompt bổ sung 4 ví dụ minh họa chuẩn JSON kèm trường ngữ cảnh ngắn nhằm khử nhập nhằng cho các thực thể dễ lặp lại như tuổi, ngày tháng và mã bệnh nhân. Đầu ra JSON được \texttt{parser.py} ánh xạ ngược về chuỗi nhãn IOB2 khớp chính xác token gốc theo lô 10 câu mỗi lượt gọi.
+Ở nhánh thứ ba (\texttt{src/llm\_experiments/}), nhóm thiết kế prompt bám sát quy ước gán nhãn chính thức của PhoNER\_COVID19 cho từng loại thực thể: tách phần mã sau chữ bệnh nhân cho \texttt{PATIENT\_ID}; phân biệt \texttt{ORGANIZATION} và \texttt{LOCATION} đối với bệnh viện theo vai trò chủ ngữ hành động hay địa điểm; loại trừ tên virus, từ ``biến chứng'' và phương pháp điều trị khỏi \texttt{SYMPTOM\_AND\_DISEASE}. Ở chế độ static few-shot, prompt bổ sung 4 ví dụ minh họa chuẩn JSON kèm trường ngữ cảnh ngắn nhằm khử nhập nhằng cho các thực thể lặp lại. Ở chế độ dynamic few-shot (\texttt{retriever.py}), hệ thống bỏ dấu gạch dưới thành tiếng Việt tự nhiên, gom nhóm từng lô 10 câu tương đồng theo TF-IDF cosine, truy xuất 8 ví dụ gần nhất bằng BM25 từ tập huấn luyện, và ép cấu trúc đầu ra qua \texttt{responseSchema} của Gemini API. Đầu ra JSON được \texttt{parser.py} ánh xạ ngược về chuỗi nhãn IOB2 khớp chính xác token gốc (kèm fallback bỏ khoảng trắng quanh dấu câu tách rời như \texttt{24-7}).
 
 \subsection{Minh bạch phần tự cài đặt, thư viện và Web Demo}
 Nhóm tự cài đặt toàn bộ pipeline tiền xử lý dữ liệu CoNLL và thống kê khám phá dữ liệu; kiến trúc BiLSTM-CRF (Char-CNN, Char-BiLSTM, Forward và Viterbi CRF); module \texttt{TransformerNER} và đồng bộ nhãn subword; bộ prompt, parser và script phân tích lỗi ở cấp độ thực thể; cùng ứng dụng Web Demo Streamlit (\texttt{app/app.py}) cho phép chạy song song cả ba nhánh mô hình. Các thư viện và trọng số sử dụng lại gồm PyTorch, HuggingFace \texttt{transformers} (trọng số \texttt{vinai/phobert-base-v2} và \texttt{xlm-roberta-base}), \texttt{seqeval} cho chuẩn đánh giá chung, Weights \& Biases để ghi nhận thí nghiệm, và Gemini API.
@@ -131,11 +131,11 @@ Tất cả các mô hình huấn luyện cố định hạt giống ngẫu nhiê
 \begin{itemize}
     \item BiLSTM-CRF (GPU NVIDIA RTX 4060 Laptop): kích thước lô 32, bộ tối ưu Adam với tốc độ học $10^{-3}$, cắt gradient 5.0, tối đa 50 epoch, dừng sớm với patience 7.
     \item PhoBERT và XLM-RoBERTa (GPU Kaggle T4): kích thước lô 16 kèm tích lũy gradient 2 bước (tương đương 32), độ dài tối đa 256 subword, AdamW (tốc độ học backbone $\in \{2,3,5\}\times 10^{-5}$, head $10^{-3}$, weight decay $0.01$, khởi động tuyến tính 10\%), tối đa 15 epoch, dừng sớm với patience 4.
-    \item LLM (Gemini API): Gemini 3.5 Flash Lite, đánh giá toàn bộ 3.000 câu kiểm thử ở cả hai chế độ zero-shot và few-shot với kích thước lô 10.
+    \item LLM (Gemini API): Gemini 3.5 Flash Lite, đánh giá toàn bộ 2.000 câu phát triển và 3.000 câu kiểm thử ở cả ba chế độ (zero-shot, static few-shot, và dynamic few-shot BM25 + gom cụm + \texttt{responseSchema}) với kích thước lô 10.
 \end{itemize}
 
 \subsection{Kết quả so sánh tổng quan}
-Bảng~\ref{tab:main_results} và Hình~\ref{fig:overall_f1} tổng hợp hiệu năng, số tham số, thời gian huấn luyện và độ trễ suy luận trung bình trên toàn bộ 3.000 câu kiểm thử. Cấu hình tốt nhất là \texttt{phobert\_word\_crf\_best} (134.42M tham số, huấn luyện 21 phút 25 giây) đạt \textbf{95.93\%} Test F1, \textbf{94.56\%} Macro-F1 và \textbf{92.54\%} OOV-F1. Ở nhánh đa ngôn ngữ, \texttt{xlmr\_syllable\_crf} (277.47M tham số, 32 phút 14 giây) đạt 95.51\% Test F1. BiLSTM-CRF (\texttt{bilstm\_dropout\_05}) chỉ dùng 4.24M tham số (nhỏ hơn PhoBERT khoảng 31.7 lần và XLM-R khoảng 65.4 lần), đạt 92.63\% Test F1 với độ trễ thấp nhất là \textbf{3.11 ms/câu}. Trong khi đó, LLM Few-shot đạt 89.55\% và Zero-shot đạt 88.91\%, nổi bật ở khả năng xử lý từ lạ với 87.56\% OOV-F1 (cao hơn BiLSTM-CRF 6.73 điểm).
+Bảng~\ref{tab:main_results} và Hình~\ref{fig:overall_f1} tổng hợp hiệu năng, số tham số, thời gian huấn luyện và độ trễ suy luận trung bình trên toàn bộ 3.000 câu kiểm thử. Cấu hình tốt nhất là \texttt{phobert\_word\_crf\_best} (134.42M tham số, huấn luyện 21 phút 25 giây) đạt \textbf{95.93\%} Test F1, \textbf{94.56\%} Macro-F1 và \textbf{92.54\%} OOV-F1. Ở nhánh đa ngôn ngữ, \texttt{xlmr\_syllable\_crf} (277.47M tham số, 32 phút 14 giây) đạt 95.51\% Test F1. BiLSTM-CRF (\texttt{bilstm\_dropout\_05}) chỉ dùng 4.24M tham số (nhỏ hơn PhoBERT khoảng 31.7 lần và XLM-R khoảng 65.4 lần), đạt 92.63\% Test F1 với độ trễ thấp nhất là \textbf{3.11 ms/câu}. Trong khi đó, LLM Dynamic Few-shot đạt \textbf{91.81\%} Test F1 (tăng +2.26 điểm so với Static Few-shot 89.55\% và +2.90 điểm so với Zero-shot 88.91\%), tiệm cận sát BiLSTM-CRF và đạt 87.67\% OOV-F1 (cao hơn BiLSTM-CRF 6.84 điểm).
 
 \begin{table*}[t]
 \centering
@@ -149,8 +149,9 @@ Bảng~\ref{tab:main_results} và Hình~\ref{fig:overall_f1} tổng hợp hiệu
 \texttt{xlmr\_syllable\_crf} & XLM-R (Syllable + CRF) & 95.93 & 95.38 & 95.63 & 95.51 & 93.96 & 95.79 & 91.94 & 277.47M & 32m14s & 11.33 \\
 \texttt{xlmr\_syllable\_linear} & XLM-R (Syllable + Linear) & 95.81 & 94.94 & 95.36 & 95.14 & 93.59 & 95.36 & 92.44 & 277.47M & 28m41s & 10.31 \\
 \texttt{bilstm\_dropout\_05} & BiLSTM-CRF (Word + CNN) & 93.20 & 93.05 & 92.20 & 92.63 & 89.32 & 94.13 & 80.83 & \textbf{4.24M} & - & \textbf{3.11} \\
-\texttt{llm\_fewshot\_full} & Gemini 3.5 Few-shot (Word) & - & 89.04 & 90.07 & 89.55 & 86.05 & 89.81 & 87.56 & - & - & 415.65 \\
-\texttt{llm\_zeroshot\_full} & Gemini 3.5 Zero-shot (Word) & - & 88.92 & 88.90 & 88.91 & 86.05 & 89.17 & 86.90 & - & - & 803.51 \\
+\texttt{llm\_dynamic\_fewshot} & Gemini 3.5 Dynamic (BM25+Cluster) & 91.79 & 92.07 & 91.56 & 91.81 & 88.90 & 92.35 & 87.67 & - & - & 606.83 \\
+\texttt{llm\_fewshot\_full} & Gemini 3.5 Static Few-shot (Word) & 88.87 & 89.04 & 90.07 & 89.55 & 86.05 & 89.81 & 87.56 & - & - & 415.65 \\
+\texttt{llm\_zeroshot\_full} & Gemini 3.5 Zero-shot (Word) & 87.61 & 88.92 & 88.90 & 88.91 & 86.05 & 89.17 & 86.90 & - & - & 803.51 \\
 \bottomrule
 \end{tabular}%
 }
@@ -209,28 +210,28 @@ Các lượt chạy đối chứng trên PhoBERT và XLM-RoBERTa cho thấy ba q
 \end{itemize}
 
 \subsection{Hiệu năng theo từng loại thực thể}
-Bảng~\ref{tab:per_entity} và Hình~\ref{fig:per_entity} trình bày chi tiết F1 trên 10 loại thực thể. Các lớp có cấu trúc định dạng rõ ràng như \texttt{PATIENT\_ID}, \texttt{DATE}, \texttt{AGE} và \texttt{TRANSPORTATION} đều đạt 97\% tới gần 99\% ở hai mô hình Transformer. Khoảng cách lớn nhất giữa PhoBERT và BiLSTM-CRF nằm ở các lớp giàu từ mới hoặc phụ thuộc ngữ cảnh sâu như \texttt{JOB} (79.66\% so với 65.06\%, chênh +14.60 điểm), \texttt{NAME} (95.94\% so với 87.22\%, chênh +8.72 điểm) và \texttt{ORGANIZATION} (91.07\% so với 84.97\%). Trong khi đó, LLM đạt kết quả rất cạnh tranh ở \texttt{PATIENT\_ID} (97.88\%), \texttt{TRANSPORTATION} (96.86\%) và \texttt{SYMPTOM\_AND\_DISEASE} (87.51\% ở zero-shot, vượt BiLSTM-CRF 84.18\%), nhưng kém hơn ở \texttt{JOB} (58.93\%) và \texttt{ORGANIZATION} (77.31\%).
+Bảng~\ref{tab:per_entity} và Hình~\ref{fig:per_entity} trình bày chi tiết F1 trên 10 loại thực thể. Các lớp có cấu trúc định dạng rõ ràng như \texttt{PATIENT\_ID}, \texttt{DATE}, \texttt{AGE} và \texttt{TRANSPORTATION} đều đạt 97\% tới gần 99\% ở hai mô hình Transformer. Khoảng cách lớn nhất giữa PhoBERT và BiLSTM-CRF nằm ở các lớp giàu từ mới hoặc phụ thuộc ngữ cảnh sâu như \texttt{JOB} (79.66\% so với 65.06\%, chênh +14.60 điểm), \texttt{NAME} (95.94\% so với 87.22\%, chênh +8.72 điểm) và \texttt{ORGANIZATION} (91.07\% so với 84.97\%). Nhờ Dynamic Few-shot, LLM bứt phá mạnh trên các nhãn yếu trước đó (\texttt{AGE} từ 83.74\% lên 91.82\%, \texttt{JOB} từ 58.93\% lên 64.20\%, \texttt{ORGANIZATION} từ 77.31\% lên 81.58\%, \texttt{DATE} lên 97.28\%) và đạt \textbf{98.96\%} ở \texttt{TRANSPORTATION} (cao nhất cả 3 nhánh).
 
 \begin{table*}[t]
 \centering
 \small
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lrccccc}
+\begin{tabular}{lrcccccc}
 \toprule
-\textbf{Loại thực thể} & \textbf{Support} & \textbf{PhoBERT-CRF (best)} & \textbf{XLM-R-CRF (Syl.)} & \textbf{BiLSTM-CRF (best)} & \textbf{LLM Few-shot} & \textbf{LLM Zero-shot} \\
+\textbf{Loại thực thể} & \textbf{Support} & \textbf{PhoBERT-CRF (best)} & \textbf{XLM-R-CRF (Syl.)} & \textbf{BiLSTM-CRF (best)} & \textbf{LLM Dynamic} & \textbf{LLM Few-shot} & \textbf{LLM Zero-shot} \\
 \midrule
-\texttt{AGE} & 582 & \textbf{98.55} & 98.04 & 96.37 & 83.74 & 88.79 \\
-\texttt{DATE} & 1.654 & \textbf{98.94} & 98.86 & 98.04 & 93.54 & 93.84 \\
-\texttt{GENDER} & 462 & \textbf{97.62} & 96.58 & 95.27 & 89.12 & 88.00 \\
-\texttt{JOB} & 173 & \textbf{79.66} & 79.65 & 65.06 & 58.93 & 59.94 \\
-\texttt{LOCATION} & 4.441 & \textbf{95.79} & 95.54 & 92.49 & 89.18 & 86.98 \\
-\texttt{NAME} & 318 & \textbf{95.94} & 95.09 & 87.22 & 87.34 & 86.57 \\
-\texttt{ORGANIZATION} & 771 & \textbf{91.07} & 90.31 & 84.97 & 77.31 & 74.69 \\
-\texttt{PATIENT\_ID} & 2.005 & \textbf{98.58} & 98.33 & 97.42 & 97.80 & 97.88 \\
-\texttt{SYMPTOM\_AND\_DISEASE} & 1.136 & \textbf{90.70} & 89.28 & 84.18 & 86.66 & 87.51 \\
-\texttt{TRANSPORTATION} & 193 & \textbf{98.71} & 97.93 & 92.23 & 96.86 & 96.32 \\
+\texttt{AGE} & 582 & \textbf{98.55} & 98.04 & 96.37 & 91.82 & 83.74 & 88.79 \\
+\texttt{DATE} & 1.654 & \textbf{98.94} & 98.86 & 98.04 & 97.28 & 93.54 & 93.84 \\
+\texttt{GENDER} & 462 & \textbf{97.62} & 96.58 & 95.27 & 89.75 & 89.12 & 88.00 \\
+\texttt{JOB} & 173 & \textbf{79.66} & 79.65 & 65.06 & 64.20 & 58.93 & 59.94 \\
+\texttt{LOCATION} & 4.441 & \textbf{95.79} & 95.54 & 92.49 & 91.55 & 89.18 & 86.98 \\
+\texttt{NAME} & 318 & \textbf{95.94} & 95.09 & 87.22 & 89.97 & 87.34 & 86.57 \\
+\texttt{ORGANIZATION} & 771 & \textbf{91.07} & 90.31 & 84.97 & 81.58 & 77.31 & 74.69 \\
+\texttt{PATIENT\_ID} & 2.005 & \textbf{98.58} & 98.33 & 97.42 & 97.38 & 97.80 & 97.88 \\
+\texttt{SYMPTOM\_AND\_DISEASE} & 1.136 & \textbf{90.70} & 89.28 & 84.18 & 86.47 & 86.66 & 87.51 \\
+\texttt{TRANSPORTATION} & 193 & 98.71 & 97.93 & 92.23 & \textbf{98.96} & 96.86 & 96.32 \\
 \midrule
-\textbf{Macro-F1} & 11.735 & \textbf{94.56} & 93.96 & 89.32 & 86.05 & 86.05 \\
+\textbf{Macro-F1} & 11.735 & \textbf{94.56} & 93.96 & 89.32 & 88.90 & 86.05 & 86.05 \\
 \bottomrule
 \end{tabular}%
 }
@@ -246,24 +247,24 @@ Bảng~\ref{tab:per_entity} và Hình~\ref{fig:per_entity} trình bày chi tiế
 \end{figure*}
 
 \subsection{Phân tích lỗi thực thể trên cả 3 nhánh}
-Bảng~\ref{tab:span_errors} và Hình~\ref{fig:span_errors} phân rã toàn bộ các sự kiện lỗi trên 11.735 thực thể chuẩn của tập kiểm thử cho cả năm cấu hình đại diện. Tổng số lỗi giảm mạnh từ 1.947 (LLM Zero-shot) và 1.851 (LLM Few-shot) xuống còn 1.244 ở BiLSTM-CRF, 747 ở XLM-R-CRF và thấp nhất là 667 ở PhoBERT-CRF (chỉ bằng khoảng 36\% số lỗi của LLM Few-shot).
+Bảng~\ref{tab:span_errors} và Hình~\ref{fig:span_errors} phân rã toàn bộ các sự kiện lỗi trên 11.735 thực thể chuẩn của tập kiểm thử cho sáu cấu hình đại diện. Tổng số lỗi giảm mạnh từ 1.947 (LLM Zero-shot) và 1.851 (LLM Static Few-shot) xuống còn 1.438 ở LLM Dynamic Few-shot (-22.3\%), 1.244 ở BiLSTM-CRF, 747 ở XLM-R-CRF và thấp nhất là 667 ở PhoBERT-CRF.
 
 \begin{table*}[t]
 \centering
 \small
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lrrrrr}
+\begin{tabular}{lrrrrrr}
 \toprule
-\textbf{Loại lỗi (trên 11.735 thực thể chuẩn)} & \textbf{PhoBERT-CRF (best)} & \textbf{XLM-R-CRF (Syl.)} & \textbf{BiLSTM-CRF (best)} & \textbf{LLM Few-shot} & \textbf{LLM Zero-shot} \\
+\textbf{Loại lỗi (trên 11.735 thực thể chuẩn)} & \textbf{PhoBERT-CRF (best)} & \textbf{XLM-R-CRF (Syl.)} & \textbf{BiLSTM-CRF (best)} & \textbf{LLM Dynamic} & \textbf{LLM Few-shot} & \textbf{LLM Zero-shot} \\
 \midrule
-Khớp hoàn toàn & \textbf{11.265} & 11.222 & 10.820 & 10.570 & 10.432 \\
-Lệch biên & \textbf{192} & 211 & 327 & 423 & 437 \\
-Sai nhãn & \textbf{78} & 81 & 111 & 136 & 154 \\
-Lệch biên và sai nhãn & 18 & \textbf{17} & 41 & 56 & 65 \\
-Bỏ sót thực thể & \textbf{182} & 204 & 436 & 550 & 647 \\
-Đoán thừa & \textbf{197} & 234 & 329 & 686 & 644 \\
+Khớp hoàn toàn & \textbf{11.265} & 11.222 & 10.820 & 10.745 & 10.570 & 10.432 \\
+Lệch biên & \textbf{192} & 211 & 327 & 323 & 423 & 437 \\
+Sai nhãn & \textbf{78} & 81 & 111 & 122 & 136 & 154 \\
+Lệch biên và sai nhãn & 18 & \textbf{17} & 41 & 33 & 56 & 65 \\
+Bỏ sót thực thể & \textbf{182} & 204 & 436 & 512 & 550 & 647 \\
+Đoán thừa & \textbf{197} & 234 & 329 & 448 & 686 & 644 \\
 \midrule
-\textbf{Tổng số sự kiện lỗi} & \textbf{667} & 747 & 1.244 & 1.851 & 1.947 \\
+\textbf{Tổng số sự kiện lỗi} & \textbf{667} & 747 & 1.244 & 1.438 & 1.851 & 1.947 \\
 \bottomrule
 \end{tabular}%
 }
@@ -281,7 +282,7 @@ Bỏ sót thực thể & \textbf{182} & 204 & 436 & 550 & 647 \\
 Hai phát hiện đáng chú ý từ bảng phân tích lỗi:
 \begin{enumerate}
     \item BiLSTM-CRF mắc lỗi bỏ sót cao hơn hẳn hai mô hình Transformer (436 so với 182 và 204), chủ yếu do không nhận diện được các thực thể chứa từ ngoài từ điển.
-    \item LLM dù có OOV F1 tốt hơn BiLSTM-CRF nhưng lại bị kéo giảm điểm tổng do hai nguồn lỗi lớn nhất là đoán thừa thực thể (686 lỗi ở few-shot và 644 ở zero-shot, cao gấp hơn 3 lần PhoBERT) và lệch biên (423 và 437 lỗi). Bổ sung ví dụ few-shot giúp LLM giảm 97 lỗi bỏ sót (từ 647 xuống 550), cải thiện rõ \texttt{ORGANIZATION} (từ 74.69\% lên 77.31\%) và \texttt{LOCATION} (từ 86.98\% lên 89.18\%), đồng thời giảm thời gian trễ trung bình gần một nửa (415.65 ms so với 803.51 ms).
+    \item LLM dù có OOV F1 tốt hơn BiLSTM-CRF nhưng ở chế độ Static Few-shot và Zero-shot bị kéo giảm điểm tổng do đoán thừa thực thể (686 và 644 lỗi) và lệch biên (423 và 437 lỗi). Khi áp dụng Dynamic BM25 Few-shot kết hợp gom cụm và \texttt{responseSchema}, lỗi đoán thừa giảm mạnh 34.7\% (từ 686 xuống 448) và lỗi lệch biên giảm 23.6\% (từ 423 xuống 323, ngang bằng BiLSTM-CRF 327), giúp Micro-F1 tăng từ 89.55\% lên 91.81\%.
 \end{enumerate}
 
 \subsection{Ví dụ đầu ra tốt và phân tích lỗi định tính}
@@ -309,7 +310,7 @@ Sai nhãn (\texttt{ORG} vs \texttt{LOC}) & ``...được chuyển sang Khoa\_Y h
 \section{Kết luận}
 \label{sec:conclusion}
 
-Nhóm đã cài đặt, huấn luyện và đối chiếu toàn diện ba hướng tiếp cận cho bài toán nhận dạng thực thể có tên tiếng Việt trên toàn bộ 3.000 câu kiểm thử của PhoNER\_COVID19. Mô hình \texttt{phobert\_word\_crf\_best} đạt hiệu năng cao nhất ở mức 95.93\% Micro-F1, 94.56\% Macro-F1 và 92.54\% OOV-F1 với chỉ 667 sự kiện lỗi, phù hợp làm mô hình chính xác nhất. Kiến trúc BiLSTM-CRF tự cài đặt đạt 92.63\% Micro-F1 với kích thước gọn nhẹ nhất (4.24M tham số) và độ trễ thấp nhất (3.11 ms/câu), phù hợp cho môi trường tài nguyên hạn chế. Trong khi đó, LLM (89.55\% ở few-shot và 88.91\% ở zero-shot) thể hiện ưu thế không cần huấn luyện và tổng quát hóa từ lạ tốt hơn BiLSTM-CRF (87.56\% so với 80.83\%), nhưng cần tinh chỉnh nhẹ hoặc kiểm soát biên chặt chẽ hơn để giảm lỗi đoán thừa và lệch ranh giới.
+Nhóm đã cài đặt, huấn luyện và đối chiếu toàn diện ba hướng tiếp cận cho bài toán nhận dạng thực thể có tên tiếng Việt trên toàn bộ 3.000 câu kiểm thử của PhoNER\_COVID19. Mô hình \texttt{phobert\_word\_crf\_best} đạt hiệu năng cao nhất ở mức 95.93\% Micro-F1, 94.56\% Macro-F1 và 92.54\% OOV-F1 với chỉ 667 sự kiện lỗi, phù hợp làm mô hình chính xác nhất. Kiến trúc BiLSTM-CRF tự cài đặt đạt 92.63\% Micro-F1 với kích thước gọn nhẹ nhất (4.24M tham số) và độ trễ thấp nhất (3.11 ms/câu), phù hợp cho môi trường tài nguyên hạn chế. Trong khi đó, LLM Dynamic Few-shot đạt 91.81\% Micro-F1 (tiệm cận sát BiLSTM-CRF, vượt Static Few-shot 89.55\% và Zero-shot 88.91\%) cùng 87.67\% OOV-F1 mà không cần huấn luyện trọng số, khẳng định hiệu quả của truy xuất ví dụ động BM25 và gom cụm theo ngữ cảnh trong khai thác LLM cho bài toán trích xuất thực thể.
 
 % =========================================================================
 % CÁC MỤC NGOÀI GIỚI HẠN 8 TRANG

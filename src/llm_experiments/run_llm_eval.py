@@ -23,7 +23,17 @@ from src.llm_experiments.parser import (
     parse_batch_llm_response_to_bio,
     parse_llm_response_to_bio,
 )
-from src.llm_experiments.prompts import build_batch_ner_prompt, build_ner_prompt
+from src.llm_experiments.prompts import (
+    build_batch_ner_prompt,
+    build_ner_prompt,
+    get_ner_response_schema,
+    get_system_instruction,
+)
+from src.llm_experiments.retriever import (
+    BM25ExampleRetriever,
+    cluster_sentence_indices,
+    tokens_to_natural_text,
+)
 
 load_dotenv()
 
@@ -129,6 +139,8 @@ class LLMClient:
         self,
         prompt: str,
         on_status: Optional[Callable[[Dict[str, Any]], None]] = None,
+        system_instruction: Optional[str] = None,
+        response_schema: Optional[Dict[str, Any]] = None,
     ) -> str:
         """Gửi prompt tới LLM kèm cơ chế tự động thử lại (Retry with exponential backoff)."""
         if self.provider == "mock":
@@ -146,7 +158,11 @@ class LLMClient:
                 )
             try:
                 if self.provider == "gemini":
-                    return self._call_gemini(prompt)
+                    return self._call_gemini(
+                        prompt,
+                        system_instruction=system_instruction,
+                        response_schema=response_schema,
+                    )
                 elif self.provider in ("nvidia", "openai", "groq"):
                     return self._call_openai_compatible(prompt)
             except Exception as e:
@@ -178,7 +194,12 @@ class LLMClient:
 
         raise RuntimeError(f"Gọi {self.provider} ({self.model}) thất bại: {last_error}")
 
-    def _call_gemini(self, prompt: str) -> str:
+    def _call_gemini(
+        self,
+        prompt: str,
+        system_instruction: Optional[str] = None,
+        response_schema: Optional[Dict[str, Any]] = None,
+    ) -> str:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
             f"?key={self.api_key}"
@@ -187,12 +208,16 @@ class LLMClient:
             "temperature": 0.0,
             "responseMimeType": "application/json",
         }
+        if response_schema is not None:
+            generation_config["responseSchema"] = response_schema
         if self.thinking_level:
             generation_config["thinkingConfig"] = {"thinkingLevel": self.thinking_level}
-        payload = {
+        payload: Dict[str, Any] = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": generation_config,
         }
+        if system_instruction:
+            payload["systemInstruction"] = {"parts": [{"text": system_instruction}]}
         try:
             resp = requests.post(url, json=payload, timeout=self.timeout)
         except requests.exceptions.Timeout:
@@ -296,6 +321,11 @@ def run_evaluation(
     resume: bool = False,
     thinking_level: Optional[str] = None,
     timeout: Optional[int] = None,
+    dynamic_few_shot: bool = False,
+    cluster_batches: bool = False,
+    num_examples: int = 8,
+    use_schema: bool = False,
+    strip_underscores: bool = True,
 ) -> Dict[str, Any]:
     """
     Chạy thực nghiệm đánh giá LLM trên tập CoNLL và lưu kết quả theo chuẩn nhóm.
@@ -359,100 +389,227 @@ def run_evaluation(
     total_sentences = len(sentences)
     print(f"-> Đã nạp thành công {total_sentences} câu từ dataset.")
 
+    train_path = Path(train_conll) if train_conll else (input_path.parent / "train.conll")
+    train_sents: Optional[List[Tuple[List[str], List[str]]]] = None
+    retriever: Optional[BM25ExampleRetriever] = None
+    if train_path.exists():
+        train_sents = read_conll(train_path)
+        if dynamic_few_shot and shot_type == "few_shot":
+            retriever = BM25ExampleRetriever(train_sents)
+            print(f"-> [BM25] Đã lập chỉ mục {len(train_sents)} câu train cho Dynamic Few-Shot (k={num_examples}).")
+    elif dynamic_few_shot and shot_type == "few_shot":
+        print(f"-> [CẢNH BÁO] Không tìm thấy '{train_path}', dùng ví dụ tĩnh mặc định.")
+
+    sys_inst: Optional[str] = None
+    include_sys = True
+    single_schema: Optional[Dict[str, Any]] = None
+    batch_schema: Optional[Dict[str, Any]] = None
+    if use_schema and client.provider == "gemini":
+        sys_inst = get_system_instruction(dataset=dataset, shot_type=shot_type)
+        include_sys = False
+        single_schema = get_ner_response_schema(dataset=dataset, is_batch=False)
+        batch_schema = get_ner_response_schema(dataset=dataset, is_batch=True)
+
+    def _to_prompt_text(toks: List[str]) -> str:
+        return tokens_to_natural_text(toks) if strip_underscores else " ".join(toks)
+
+    def _run_chunk(chunk_items: List[Tuple[List[str], List[str]]]) -> Dict[int, Tuple[List[str], float]]:
+        batch_tokens = [toks for toks, _ in chunk_items]
+        batch_texts = [_to_prompt_text(toks) for toks in batch_tokens]
+
+        if len(chunk_items) == 1:
+            custom_ex = (
+                retriever.retrieve(batch_tokens[0], top_k=num_examples)
+                if retriever is not None
+                else None
+            )
+            prompt = build_ner_prompt(
+                batch_texts[0],
+                dataset=dataset,
+                shot_type=shot_type,
+                custom_examples=custom_ex,
+                include_system_instruction=include_sys,
+            )
+            start_t = time.perf_counter()
+            raw_response = client.generate(
+                prompt,
+                system_instruction=sys_inst,
+                response_schema=single_schema,
+            )
+            elapsed_ms = (time.perf_counter() - start_t) * 1000.0
+            pred_tags, _ = parse_llm_response_to_bio(batch_tokens[0], raw_response)
+            return {0: (pred_tags, elapsed_ms)}
+
+        custom_ex = (
+            retriever.retrieve_for_batch(batch_tokens, top_k=num_examples)
+            if retriever is not None
+            else None
+        )
+        batch_prompt = build_batch_ner_prompt(
+            batch_texts,
+            dataset=dataset,
+            shot_type=shot_type,
+            custom_examples=custom_ex,
+            include_system_instruction=include_sys,
+        )
+        start_t = time.perf_counter()
+        raw_batch_resp = client.generate(
+            batch_prompt,
+            system_instruction=sys_inst,
+            response_schema=batch_schema,
+        )
+        batch_elapsed_ms = (time.perf_counter() - start_t) * 1000.0
+        parsed_map = parse_batch_llm_response_to_bio(batch_tokens, raw_batch_resp)
+        per_item_ms = batch_elapsed_ms / len(chunk_items)
+
+        results: Dict[int, Tuple[List[str], float]] = {}
+        for j, toks in enumerate(batch_tokens):
+            if j in parsed_map:
+                results[j] = (parsed_map[j][0], per_item_ms)
+            else:
+                if delay > 0:
+                    time.sleep(delay)
+                fb_ex = (
+                    retriever.retrieve(toks, top_k=num_examples)
+                    if retriever is not None
+                    else None
+                )
+                fb_prompt = build_ner_prompt(
+                    batch_texts[j],
+                    dataset=dataset,
+                    shot_type=shot_type,
+                    custom_examples=fb_ex,
+                    include_system_instruction=include_sys,
+                )
+                fb_start = time.perf_counter()
+                fb_resp = client.generate(
+                    fb_prompt,
+                    system_instruction=sys_inst,
+                    response_schema=single_schema,
+                )
+                fb_ms = (time.perf_counter() - fb_start) * 1000.0
+                fb_tags, _ = parse_llm_response_to_bio(toks, fb_resp)
+                results[j] = (fb_tags, per_item_ms + fb_ms)
+        return results
+
     all_tokens: List[List[str]] = []
     all_true_tags: List[List[str]] = []
     all_pred_tags: List[List[str]] = []
 
     latencies: List[float] = []
-    resume_idx = 0
 
-    if resume and output_path.exists():
-        existing_sents = parse_prediction_file(str(output_path))
-        n_check = min(len(existing_sents), total_sentences)
-        for idx in range(n_check):
-            exp_tokens = sentences[idx][0]
-            got_tokens = [tok for tok, _, _ in existing_sents[idx]]
-            if got_tokens != exp_tokens:
-                raise ValueError(
-                    f"Không thể --resume: câu #{idx} trong '{output_path}' không khớp với '{input_path}'."
-                )
-        for sent in existing_sents[:n_check]:
-            all_tokens.append([tok for tok, _, _ in sent])
-            all_true_tags.append([t_tag for _, t_tag, _ in sent])
-            all_pred_tags.append([p_tag for _, _, p_tag in sent])
-        resume_idx = n_check
-        print(f"-> [RESUME] Đã nạp {resume_idx}/{total_sentences} câu hoàn chỉnh từ {output_path}.")
+    if cluster_batches and batch_size > 1:
+        cache_path = output_path.with_name(f"{output_path.stem}.cluster_cache.json")
+        cached_preds: Dict[int, Dict[str, Any]] = {}
+        if resume and cache_path.exists():
+            try:
+                with open(cache_path, "r", encoding="utf-8") as cf:
+                    raw_cache = json.load(cf)
+                for k, v in raw_cache.items():
+                    idx = int(k)
+                    if 0 <= idx < total_sentences and len(v.get("tags", [])) == len(sentences[idx][0]):
+                        cached_preds[idx] = v
+                print(f"-> [RESUME CLUSTER] Đã nạp {len(cached_preds)}/{total_sentences} câu từ {cache_path}.")
+            except Exception:
+                cached_preds = {}
 
-    file_mode = "a" if resume_idx > 0 else "w"
-    if resume_idx < total_sentences:
-        needs_sep = False
-        if file_mode == "a" and output_path.stat().st_size > 0:
-            raw_tail = output_path.read_bytes()[-2:]
-            needs_sep = not raw_tail.endswith(b"\n\n")
+        uncached_indices = [idx for idx in range(total_sentences) if idx not in cached_preds]
+        if uncached_indices:
+            local_clusters = cluster_sentence_indices([sentences[idx] for idx in uncached_indices], batch_size)
+            pending_batches = [[uncached_indices[i] for i in grp] for grp in local_clusters]
+        else:
+            pending_batches = []
 
-        # Tiến hành suy luận và ghi file
-        with open(output_path, file_mode, encoding="utf-8") as out_f:
-            if needs_sep:
+        pbar = tqdm(
+            initial=len(cached_preds),
+            total=total_sentences,
+            desc="Đang đánh giá LLM (Cluster)",
+            unit="câu",
+            bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}]\n",
+        )
+
+        for b_idx, grp in enumerate(pending_batches):
+            chunk = [sentences[idx] for idx in grp]
+            batch_results = _run_chunk(chunk)
+            for j, orig_idx in enumerate(grp):
+                pred_tags, item_ms = batch_results[j]
+                cached_preds[orig_idx] = {"tags": pred_tags, "ms": item_ms}
+            with open(cache_path, "w", encoding="utf-8") as cf:
+                json.dump({str(k): v for k, v in cached_preds.items()}, cf, ensure_ascii=False)
+            pbar.update(len(grp))
+            if delay > 0 and (b_idx + 1) < len(pending_batches):
+                time.sleep(delay)
+        pbar.close()
+
+        with open(output_path, "w", encoding="utf-8") as out_f:
+            for idx, (tokens, true_tags) in enumerate(sentences):
+                entry = cached_preds[idx]
+                pred_tags = entry["tags"]
+                latencies.append(float(entry.get("ms", 0.0)))
+                all_tokens.append(tokens)
+                all_true_tags.append(true_tags)
+                all_pred_tags.append(pred_tags)
+                for tok, t_tag, p_tag in zip(tokens, true_tags, pred_tags):
+                    out_f.write(f"{tok}\t{t_tag}\t{p_tag}\n")
                 out_f.write("\n")
-            pbar = tqdm(
-                initial=resume_idx,
-                total=total_sentences,
-                desc="Đang đánh giá LLM",
-                unit="câu",
-                bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}]\n",
-            )
-            for start_idx in range(resume_idx, total_sentences, batch_size):
-                chunk = sentences[start_idx : start_idx + batch_size]
-                batch_tokens = [toks for toks, _ in chunk]
-                batch_texts = [" ".join(toks) for toks in batch_tokens]
+    else:
+        resume_idx = 0
+        if resume and output_path.exists():
+            existing_sents = parse_prediction_file(str(output_path))
+            n_check = min(len(existing_sents), total_sentences)
+            for idx in range(n_check):
+                exp_tokens = sentences[idx][0]
+                got_tokens = [tok for tok, _, _ in existing_sents[idx]]
+                if got_tokens != exp_tokens:
+                    raise ValueError(
+                        f"Không thể --resume: câu #{idx} trong '{output_path}' không khớp với '{input_path}'."
+                    )
+            for sent in existing_sents[:n_check]:
+                all_tokens.append([tok for tok, _, _ in sent])
+                all_true_tags.append([t_tag for _, t_tag, _ in sent])
+                all_pred_tags.append([p_tag for _, _, p_tag in sent])
+            resume_idx = n_check
+            print(f"-> [RESUME] Đã nạp {resume_idx}/{total_sentences} câu hoàn chỉnh từ {output_path}.")
 
-                if batch_size == 1:
-                    prompt = build_ner_prompt(batch_texts[0], dataset=dataset, shot_type=shot_type)
-                    start_t = time.perf_counter()
-                    raw_response = client.generate(prompt)
-                    elapsed_ms = (time.perf_counter() - start_t) * 1000.0
-                    pred_tags, _ = parse_llm_response_to_bio(batch_tokens[0], raw_response)
-                    batch_results = {0: (pred_tags, elapsed_ms)}
-                else:
-                    batch_prompt = build_batch_ner_prompt(batch_texts, dataset=dataset, shot_type=shot_type)
-                    start_t = time.perf_counter()
-                    raw_batch_resp = client.generate(batch_prompt)
-                    batch_elapsed_ms = (time.perf_counter() - start_t) * 1000.0
-                    parsed_map = parse_batch_llm_response_to_bio(batch_tokens, raw_batch_resp)
-                    per_item_ms = batch_elapsed_ms / len(chunk)
+        file_mode = "a" if resume_idx > 0 else "w"
+        if resume_idx < total_sentences:
+            needs_sep = False
+            if file_mode == "a" and output_path.stat().st_size > 0:
+                raw_tail = output_path.read_bytes()[-2:]
+                needs_sep = not raw_tail.endswith(b"\n\n")
 
-                    batch_results = {}
-                    for j, toks in enumerate(batch_tokens):
-                        if j in parsed_map:
-                            batch_results[j] = (parsed_map[j][0], per_item_ms)
-                        else:
-                            # Fallback gọi lẻ nếu LLM bỏ sót id trong batch
-                            if delay > 0:
-                                time.sleep(delay)
-                            fb_prompt = build_ner_prompt(batch_texts[j], dataset=dataset, shot_type=shot_type)
-                            fb_start = time.perf_counter()
-                            fb_resp = client.generate(fb_prompt)
-                            fb_ms = (time.perf_counter() - fb_start) * 1000.0
-                            fb_tags, _ = parse_llm_response_to_bio(toks, fb_resp)
-                            batch_results[j] = (fb_tags, per_item_ms + fb_ms)
-
-                for j, (tokens, true_tags) in enumerate(chunk):
-                    pred_tags, item_ms = batch_results[j]
-                    latencies.append(item_ms)
-                    all_tokens.append(tokens)
-                    all_true_tags.append(true_tags)
-                    all_pred_tags.append(pred_tags)
-
-                    for tok, t_tag, p_tag in zip(tokens, true_tags, pred_tags):
-                        out_f.write(f"{tok}\t{t_tag}\t{p_tag}\n")
+            # Tiến hành suy luận và ghi file
+            with open(output_path, file_mode, encoding="utf-8") as out_f:
+                if needs_sep:
                     out_f.write("\n")
+                pbar = tqdm(
+                    initial=resume_idx,
+                    total=total_sentences,
+                    desc="Đang đánh giá LLM",
+                    unit="câu",
+                    bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}, {rate_fmt}]\n",
+                )
+                for start_idx in range(resume_idx, total_sentences, batch_size):
+                    chunk = sentences[start_idx : start_idx + batch_size]
+                    batch_results = _run_chunk(chunk)
 
-                out_f.flush()
-                pbar.update(len(chunk))
+                    for j, (tokens, true_tags) in enumerate(chunk):
+                        pred_tags, item_ms = batch_results[j]
+                        latencies.append(item_ms)
+                        all_tokens.append(tokens)
+                        all_true_tags.append(true_tags)
+                        all_pred_tags.append(pred_tags)
 
-                if delay > 0 and (start_idx + batch_size) < total_sentences:
-                    time.sleep(delay)
-            pbar.close()
+                        for tok, t_tag, p_tag in zip(tokens, true_tags, pred_tags):
+                            out_f.write(f"{tok}\t{t_tag}\t{p_tag}\n")
+                        out_f.write("\n")
+
+                    out_f.flush()
+                    pbar.update(len(chunk))
+
+                    if delay > 0 and (start_idx + batch_size) < total_sentences:
+                        time.sleep(delay)
+                pbar.close()
 
     if latencies:
         avg_latency = sum(latencies) / len(latencies)
@@ -491,9 +648,7 @@ def run_evaluation(
 
     in_vocab_f1: Optional[float] = None
     oov_f1: Optional[float] = None
-    train_path = Path(train_conll) if train_conll else (input_path.parent / "train.conll")
-    if train_path.exists():
-        train_sents = read_conll(train_path)
+    if train_sents is not None:
         train_vocab = {tok.lower() for toks, _ in train_sents for tok in toks}
         oov_res = compute_oov_metrics(pred_sents, train_vocab, lower=True)
         in_vocab_f1 = float(oov_res["in_vocab"]["f1"])
@@ -538,6 +693,11 @@ def run_evaluation(
         "model": client.model,
         "batch_size": batch_size,
         "thinking_level": client.thinking_level,
+        "dynamic_few_shot": dynamic_few_shot,
+        "cluster_batches": cluster_batches,
+        "num_examples": num_examples,
+        "use_schema": use_schema,
+        "strip_underscores": strip_underscores,
         "model_family": "llm",
         "tags": run_tags,
     }
@@ -709,6 +869,32 @@ def main():
         default=None,
         help="Timeout mỗi request (giây, mặc định: 45)",
     )
+    parser.add_argument(
+        "--dynamic_few_shot",
+        action="store_true",
+        help="Dùng BM25 truy xuất ví dụ động từ train.conll cho từng câu/batch",
+    )
+    parser.add_argument(
+        "--cluster_batches",
+        action="store_true",
+        help="Gom nhóm các câu tương đồng vào cùng batch để tăng hiệu quả Dynamic Few-Shot",
+    )
+    parser.add_argument(
+        "--num_examples",
+        type=int,
+        default=8,
+        help="Số ví dụ few-shot động cho mỗi câu/batch (mặc định: 8)",
+    )
+    parser.add_argument(
+        "--use_schema",
+        action="store_true",
+        help="Bật responseSchema và tách systemInstruction cho Gemini API",
+    )
+    parser.add_argument(
+        "--keep_underscores",
+        action="store_true",
+        help="Giữ nguyên dấu '_' trong văn bản gửi LLM (mặc định: tự bỏ '_')",
+    )
 
     args = parser.parse_args()
 
@@ -732,6 +918,11 @@ def main():
         resume=args.resume,
         thinking_level=args.thinking_level,
         timeout=args.timeout,
+        dynamic_few_shot=args.dynamic_few_shot,
+        cluster_batches=args.cluster_batches,
+        num_examples=args.num_examples,
+        use_schema=args.use_schema,
+        strip_underscores=not args.keep_underscores,
     )
 
 
