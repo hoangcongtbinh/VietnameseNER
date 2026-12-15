@@ -2,14 +2,83 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Tuple
 import numpy as np
-from gensim.models import KeyedVectors, Word2Vec
+
+try:
+    from gensim.models import KeyedVectors, Word2Vec
+except ImportError:  # pragma: no cover - fallback khi chưa cài gensim (vd Python 3.14)
+    KeyedVectors = Any  # type: ignore[misc,assignment]
+    Word2Vec = None
 
 from .conll_dataset import Vocab
 
 
-def load_pretrained(path: str, binary: bool = False) -> KeyedVectors:
+class SimpleKeyedVectors:
+    """Fallback nhẹ đọc file word2vec dạng text (.txt/.vec) bằng NumPy khi không có gensim."""
+
+    def __init__(self, vectors: np.ndarray, key_to_index: Dict[str, int]):
+        self.vectors = vectors
+        self.key_to_index = key_to_index
+        self.vector_size = int(vectors.shape[1]) if vectors.ndim == 2 else 0
+
+    def __getitem__(self, key: str) -> np.ndarray:
+        return self.vectors[self.key_to_index[key]]
+
+    def __contains__(self, key: str) -> bool:
+        return key in self.key_to_index
+
+    def __len__(self) -> int:
+        return len(self.key_to_index)
+
+
+def _load_text_word2vec(path: str, filter_vocab: set[str] | None = None) -> SimpleKeyedVectors:
+    key_to_index: Dict[str, int] = {}
+    rows: List[np.ndarray] = []
+    dim: int | None = None
+    with open(path, "r", encoding="utf-8", errors="ignore") as f:
+        header = f.readline().strip().split()
+        if len(header) == 2 and header[0].isdigit() and header[1].isdigit():
+            dim = int(header[1])
+        else:
+            f.seek(0)
+        for line in f:
+            sp = line.find(" ")
+            if sp <= 0:
+                continue
+            word = line[:sp]
+            if filter_vocab is not None and word not in filter_vocab and word.lower() not in filter_vocab:
+                continue
+            parts = line.rstrip().split()
+            if len(parts) < 3:
+                continue
+            if dim is None:
+                dim = len(parts) - 1
+            if len(parts) != dim + 1:
+                continue
+            if word in key_to_index:
+                continue
+            try:
+                vec = np.asarray(parts[1:], dtype=np.float32)
+            except ValueError:
+                continue
+            idx = len(rows)
+            key_to_index[word] = idx
+            low = word.lower()
+            if low not in key_to_index:
+                key_to_index[low] = idx
+            rows.append(vec)
+    mat = np.vstack(rows) if rows else np.zeros((0, dim or 0), dtype=np.float32)
+    return SimpleKeyedVectors(mat, key_to_index)
+
+
+def load_pretrained(path: str, binary: bool = False, filter_vocab: set[str] | None = None) -> Any:
     """Đọc file .txt/.vec (binary=False) hoặc .bin (binary=True) dạng word2vec."""
-    return KeyedVectors.load_word2vec_format(path, binary=binary)
+    if not binary and filter_vocab is not None:
+        return _load_text_word2vec(path, filter_vocab=filter_vocab)
+    if Word2Vec is not None:
+        return KeyedVectors.load_word2vec_format(path, binary=binary)
+    if binary:
+        raise ImportError("Cần cài đặt `gensim` để đọc file word2vec dạng binary (.bin).")
+    return _load_text_word2vec(path, filter_vocab=filter_vocab)
 
 
 def train_word2vec(
@@ -20,8 +89,10 @@ def train_word2vec(
     epochs: int = 10,
     sg: int = 1,
     workers: int = 4,
-) -> KeyedVectors:
+) -> Any:
     """Tự huấn luyện Word2Vec (sg=1: skip-gram). sentences là list các câu đã tách token."""
+    if Word2Vec is None:
+        raise ImportError("Cần cài đặt `gensim` để chạy train_word2vec.")
     model = Word2Vec(
         sentences=sentences,
         vector_size=dim,

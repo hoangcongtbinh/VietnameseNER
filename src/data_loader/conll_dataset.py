@@ -12,6 +12,8 @@ os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 import torch
 from torch.utils.data import DataLoader, Dataset
 
+from .augmentation import ORTH_FEAT_DIM, extract_orth_features
+
 Sentence = Tuple[List[str], List[str]]  # (tokens, tags)
 PAD, UNK = "<PAD>", "<UNK>"
 
@@ -190,6 +192,7 @@ class NERDataset(Dataset):
         tag_to_id: Dict[str, int],
         lower_words: bool = True,
         max_word_len: int = 40,
+        use_orth_feats: bool = False,
     ):
         self.sents = sents
         self.wv = word_vocab
@@ -197,22 +200,27 @@ class NERDataset(Dataset):
         self.tag_to_id = tag_to_id
         self.lower = lower_words
         self.mwl = max_word_len
+        self.use_orth_feats = use_orth_feats
 
     def __len__(self) -> int:
         return len(self.sents)
 
-    def __getitem__(self, i: int) -> Tuple[List[int], List[List[int]], List[int]]:
+    def __getitem__(self, i: int):
         tokens, tags = self.sents[i]
         w_ids = [self.wv.get(t.lower() if self.lower else t) for t in tokens]
         c_ids = [[self.cv.get(c) for c in t[: self.mwl]] for t in tokens]
         t_ids = [self.tag_to_id.get(t, self.tag_to_id.get("O", 0)) for t in tags]
+        if self.use_orth_feats:
+            o_feats = [extract_orth_features(t) for t in tokens]
+            return w_ids, c_ids, t_ids, o_feats
         return w_ids, c_ids, t_ids
 
 
 def make_collate(pad_word: int = 0, pad_char: int = 0, pad_tag: int = 0):
     """Tạo collate_fn gom các mẫu có độ dài khác nhau thành batch tensor."""
-    def collate(batch: List[Tuple[List[int], List[List[int]], List[int]]]) -> Dict[str, torch.Tensor]:
+    def collate(batch) -> Dict[str, torch.Tensor]:
         B = len(batch)
+        has_orth = B > 0 and len(batch[0]) == 4
         lengths = torch.tensor([len(b[0]) for b in batch], dtype=torch.long)
         T = int(lengths.max()) if B > 0 else 0
         # Nếu câu rỗng hoặc không có từ nào, L ít nhất = 1
@@ -223,8 +231,10 @@ def make_collate(pad_word: int = 0, pad_char: int = 0, pad_tag: int = 0):
         words = torch.full((B, T), pad_word, dtype=torch.long)
         chars = torch.full((B, T, L), pad_char, dtype=torch.long)
         tags = torch.full((B, T), pad_tag, dtype=torch.long)
+        orth_feats = torch.zeros((B, T, ORTH_FEAT_DIM), dtype=torch.float32) if has_orth else None
 
-        for i, (w, c, t) in enumerate(batch):
+        for i, item in enumerate(batch):
+            w, c, t = item[0], item[1], item[2]
             n = len(w)
             if n > 0:
                 words[i, :n] = torch.tensor(w, dtype=torch.long)
@@ -232,12 +242,20 @@ def make_collate(pad_word: int = 0, pad_char: int = 0, pad_tag: int = 0):
                 for j, cj in enumerate(c):
                     if len(cj) > 0:
                         chars[i, j, : len(cj)] = torch.tensor(cj, dtype=torch.long)
+                if has_orth and orth_feats is not None:
+                    orth_feats[i, :n] = torch.tensor(item[3], dtype=torch.float32)
 
         mask = torch.arange(T).unsqueeze(0) < lengths.unsqueeze(1) if T > 0 else torch.zeros((B, 0), dtype=torch.bool)
-        return {
+        out = {
             "words": words,
-            "chars": chars, 
+            "chars": chars,
+            "tags": tags,
+            "mask": mask,
+            "lengths": lengths,
         }
+        if orth_feats is not None:
+            out["orth_feats"] = orth_feats
+        return out
     return collate
 
 

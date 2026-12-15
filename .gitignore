@@ -224,6 +224,7 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/**/.gitkeep
+data/embeddings/
 !data/download_data.py
 checkpoints/*
 !checkpoints/.gitkeep
@@ -246,3 +247,6 @@ wandb/
 runs/
 *.log
 docs/report/Báo_cáo_Dự_án_nhóm_Học_sâu.pdf
+
+# 3D WebGL BiLSTM-CRF Visualizer (standalone Vite app)
+web/

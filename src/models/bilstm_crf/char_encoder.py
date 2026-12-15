@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from typing import Sequence
 import torch
 import torch.nn as nn
 from torch.nn.utils.rnn import pack_padded_sequence
@@ -8,8 +9,9 @@ from torch.nn.utils.rnn import pack_padded_sequence
 class CharCNN(nn.Module):
     """
     Trích xuất vector đặc trưng ký tự của từ bằng 1D Convolution + Max-Pooling.
+    Hỗ trợ cả đơn cửa sổ (kernel_size=3, mặc định) và đa cửa sổ (kernel_sizes=[2, 3, 4]).
     Input: [B, T, L]
-    Output: [B, T, num_filters]
+    Output: [B, T, out_dim]
     """
 
     def __init__(
@@ -18,15 +20,26 @@ class CharCNN(nn.Module):
         char_dim: int = 30,
         num_filters: int = 50,
         kernel_size: int = 3,
+        kernel_sizes: Sequence[int] | None = None,
         dropout: float = 0.5,
         pad_idx: int = 0,
     ):
         super().__init__()
         self.pad_idx = pad_idx
         self.emb = nn.Embedding(n_chars, char_dim, padding_idx=pad_idx)
-        self.conv = nn.Conv1d(char_dim, num_filters, kernel_size, padding=kernel_size // 2)
         self.drop = nn.Dropout(dropout)
-        self.out_dim = num_filters
+        if kernel_sizes is not None and len(kernel_sizes) > 0:
+            self.kernel_sizes = tuple(int(k) for k in kernel_sizes)
+            self.convs = nn.ModuleList(
+                [nn.Conv1d(char_dim, num_filters, k, padding=k // 2) for k in self.kernel_sizes]
+            )
+            self.conv = None
+            self.out_dim = num_filters * len(self.kernel_sizes)
+        else:
+            self.kernel_sizes = None
+            self.conv = nn.Conv1d(char_dim, num_filters, kernel_size, padding=kernel_size // 2)
+            self.convs = None
+            self.out_dim = num_filters
 
     def forward(self, chars: torch.Tensor) -> torch.Tensor:
         # chars: [B, T, L]
@@ -37,9 +50,20 @@ class CharCNN(nn.Module):
 
         x = self.emb(flat_chars)  # [BT, L, char_dim]
         x = self.drop(x).transpose(1, 2)  # [BT, char_dim, L]
-        x = torch.relu(self.conv(x))  # [BT, num_filters, L]
-        x = x.masked_fill(~char_mask.unsqueeze(1), -1e9)
-        pooled = x.max(dim=2).values  # max-pool theo chiều ký tự -> [BT, num_filters]
+
+        if self.convs is not None:
+            pooled_branches = []
+            for conv in self.convs:
+                h = torch.relu(conv(x))[:, :, :L]  # cắt về đúng L khi kernel chẵn (k=2, 4)
+                h = h.masked_fill(~char_mask.unsqueeze(1), -1e9)
+                pooled_branches.append(h.max(dim=2).values)
+            pooled = torch.cat(pooled_branches, dim=1)
+        else:
+            assert self.conv is not None
+            h = torch.relu(self.conv(x))[:, :, :L]  # [BT, num_filters, L]
+            h = h.masked_fill(~char_mask.unsqueeze(1), -1e9)
+            pooled = h.max(dim=2).values  # max-pool theo chiều ký tự -> [BT, num_filters]
+
         pooled = pooled * has_char.unsqueeze(1).to(pooled.dtype)
         return pooled.view(B, T, -1)
 

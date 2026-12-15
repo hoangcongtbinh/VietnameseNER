@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Preview Slide — Extension BiLSTM-CRF vs. Baseline (VietnameseNER)</title>
+  <style>
+    /* =====================================================================
+       SWISS ACADEMIC FLAT THEME — MATCHING docs/slides/index.html
+       ===================================================================== */
+    :root {
+      --bg-stage: #E5E7EB;
+      --bg-slide: #FFFFFF;
+      --bg-surface: #F8FAFC;
+      --bg-muted: #F1F5F9;
+      --bg-navy: #1B365D;
+      --bg-navy-soft: #EEF3F9;
+      --bg-accent-soft: #FFF4ED;
+      --bg-green-soft: #ECFDF5;
+      --bg-red-soft: #FEF2F2;
+      --bg-amber-soft: #FFFBEB;
+
+      --text-primary: #0F172A;
+      --text-secondary: #334155;
+      --text-muted: #64748B;
+      --text-on-navy: #FFFFFF;
+
+      --navy: #1B365D;
+      --blue: #2563EB;
+      --accent: #C2410C;
+      --green: #0F766E;
+      --red: #B91C1C;
+      --amber: #B45309;
+
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+
+      --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      --font-serif: Georgia, Cambria, "Times New Roman", serif;
+      --font-mono: "Cascadia Code", Consolas, "Courier New", monospace;
+
+      --slide-w: 1280px;
+      --slide-h: 720px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #FFFFFF;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Stage & Scaling */
+    .stage {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background-color: #FFFFFF;
+    }
+
+    .deck-viewport {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: var(--slide-w);
+      height: var(--slide-h);
+      transform: translate(-50%, -50%) scale(1);
+      transform-origin: center center;
+    }
+
+    /* Slide Base */
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: var(--slide-w);
+      height: var(--slide-h);
+      background-color: #FFFFFF;
+      border: none;
+      display: none;
+      flex-direction: column;
+      padding: 36px 52px 32px 52px;
+      overflow: hidden;
+    }
+
+    .slide.active {
+      display: flex;
+    }
+
+    /* Slide Header & Footer */
+    .slide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+      border-bottom: 2px solid var(--navy);
+    }
+
+    .slide-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .slide-title-text {
+      font-size: 27px;
+      font-weight: 800;
+      color: var(--navy);
+      line-height: 1.15;
+    }
+
+    .slide-tag {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--navy);
+      background-color: var(--bg-navy-soft);
+      border: 1px solid #C7D7EB;
+      border-radius: 6px;
+      padding: 5px 12px;
+      white-space: nowrap;
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 0;
+    }
+
+    .slide-footer {
+      margin-top: 12px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Typography */
+    h3 {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+
+    p {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+
+    ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    li {
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      background-color: #FFFFFF;
+      color: var(--navy);
+      padding: 1px 5px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+
+    strong {
+      color: var(--text-primary);
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+      font-family: var(--font-mono);
+    }
+
+    /* Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      min-height: 0;
+    }
+
+    .grid-2-wide-left {
+      display: grid;
+      grid-template-columns: 1.3fr 0.7fr;
+      gap: 16px;
+      min-height: 0;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      min-height: 0;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    /* Flat Cards */
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-navy {
+      background-color: var(--bg-navy);
+      color: var(--text-on-navy);
+      border: 1px solid var(--navy);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .card-navy h3,
+    .card-navy p,
+    .card-navy li,
+    .card-navy strong {
+      color: var(--text-on-navy);
+    }
+
+    .card-navy code {
+      background-color: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .card-accent-top {
+      background-color: var(--bg-navy-soft);
+      border-color: #D3E0F0;
+    }
+
+    .card-orange-top {
+      background-color: var(--bg-accent-soft);
+      border-color: #FBD5BE;
+    }
+
+    .card-green-top {
+      background-color: var(--bg-green-soft);
+      border-color: #BDE8D9;
+    }
+
+    .card-red-top {
+      background-color: var(--bg-red-soft);
+      border-color: #FACBCB;
+    }
+
+    .callout {
+      background-color: var(--bg-navy-soft);
+      border: 1px solid #D3E0F0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: var(--text-primary);
+    }
+
+    .callout-accent {
+      background-color: var(--bg-accent-soft);
+      border: 1px solid #FBD5BE;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: var(--text-primary);
+    }
+
+    /* KPI Strip */
+    .kpi-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--navy);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .kpi-card.warn {
+      border-top-color: var(--red);
+      background-color: var(--bg-red-soft);
+      border-color: #FACBCB;
+    }
+
+    .kpi-card.good {
+      border-top-color: var(--green);
+      background-color: var(--bg-green-soft);
+      border-color: #BDE8D9;
+    }
+
+    .kpi-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--navy);
+      font-family: var(--font-mono);
+      line-height: 1.1;
+    }
+
+    .kpi-card.warn .kpi-value { color: var(--red); }
+    .kpi-card.good .kpi-value { color: var(--green); }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.8px;
+      background-color: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    thead th {
+      background-color: var(--navy);
+      color: #FFFFFF;
+      font-weight: 700;
+      text-align: left;
+      padding: 8px 10px;
+      font-size: 12px;
+      letter-spacing: 0.02em;
+    }
+
+    thead th.r, tbody td.r {
+      text-align: right;
+    }
+
+    tbody td {
+      padding: 7px 10px;
+      border-top: 1px solid var(--border);
+      color: var(--text-secondary);
+      vertical-align: top;
+      line-height: 1.38;
+    }
+
+    tbody tr:nth-child(even) td {
+      background-color: var(--bg-surface);
+    }
+
+    tbody tr.row-baseline td {
+      background-color: var(--bg-navy-soft);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    tbody tr.row-target td {
+      background-color: var(--bg-green-soft);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    .badge-navy { background: var(--bg-navy-soft); color: var(--navy); border: 1px solid #C7D7EB; }
+    .badge-orange { background: var(--bg-accent-soft); color: var(--accent); border: 1px solid #FBD5BE; }
+    .badge-green { background: var(--bg-green-soft); color: var(--green); border: 1px solid #BDE8D9; }
+    .badge-muted { background: var(--bg-muted); color: var(--text-muted); border: 1px solid var(--border); }
+
+    /* Bottom Navigation HUD */
+    .hud {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background-color: rgba(15, 23, 42, 0.9);
+      color: #FFFFFF;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      z-index: 100;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.2);
+      transition: opacity 0.25s ease;
+    }
+
+    .hud button {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .hud button:hover {
+      background: rgba(255, 255, 255, 0.26);
+    }
+
+    .hud-counter {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      min-width: 54px;
+      text-align: center;
+    }
+
+    .progress-track {
+      width: 110px;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 99px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: #FFFFFF;
+      width: 0%;
+      transition: width 0.2s ease;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="deck-viewport" id="deckViewport">
+
+      <!-- ===============================================================
+           SLIDE 1: CHẨN ĐOÁN BASELINE -> ĐỊNH HƯỚNG EXTENSION
+           =============================================================== -->
+      <section class="slide active" data-title="Chẩn đoán Baseline BiLSTM-CRF & Định hướng Extension">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">PREVIEW EXTENSION · PHẦN 1 / 3</div>
+            <div class="slide-title-text">Từ chẩn đoán Baseline BiLSTM-CRF đến Định hướng Extension</div>
+          </div>
+          <div class="slide-tag">Nhánh 1 · Tự cài đặt (4.24M)</div>
+        </div>
+
+        <div class="slide-body">
+          <!-- KPI Strip -->
+          <div class="grid-4">
+            <div class="kpi-card">
+              <div class="kpi-label">Test Micro F1 (Baseline)</div>
+              <div class="kpi-value">92.63%</div>
+              <div class="kpi-sub">P 93.05% · R 92.20% (PhoBERT: 95.93%)</div>
+            </div>
+            <div class="kpi-card warn">
+              <div class="kpi-label">Điểm nghẽn #1 · OOV F1</div>
+              <div class="kpi-value">80.83%</div>
+              <div class="kpi-sub">Tụt -13.3% so với In-Vocab (94.13%)</div>
+            </div>
+            <div class="kpi-card warn">
+              <div class="kpi-label">Điểm nghẽn #2 · JOB F1</div>
+              <div class="kpi-value">65.06%</div>
+              <div class="kpi-sub">Chỉ 205 mẫu train / 173 mẫu test</div>
+            </div>
+            <div class="kpi-card good">
+              <div class="kpi-label">Lợi thế cần giữ · Latency</div>
+              <div class="kpi-value">3.11 ms</div>
+              <div class="kpi-sub">Nhanh gấp 2.6× PhoBERT (8.20 ms)</div>
+            </div>
+          </div>
+
+          <!-- 2 columns: Bài học rút ra vs. Tiêu chí Extension -->
+          <div class="grid-2" style="flex: 1;">
+            <div class="card card-orange-top">
+              <h3>3 bài học rút ra từ Baseline (<code>bilstm_dropout_05</code>)</h3>
+              <ul>
+                <li><strong>Word Embedding ngẫu nhiên gây "mù OOV":</strong> Khởi tạo đều <code>U(-√(3/d), +√(3/d))</code> khiến mô hình không biết quan hệ ngữ nghĩa của từ nghề nghiệp/tên riêng chỉ xuất hiện ở tập test.</li>
+                <li><strong>Mất cân bằng dữ liệu cực mạnh:</strong> <code>LOCATION</code> có 5.398 mẫu train nhưng <code>JOB</code> chỉ có 205 và <code>TRANSPORTATION</code> có 226 → gradient bị áp đảo, mô hình bảo thủ (bỏ sót thực thể hiếm).</li>
+                <li><strong>Dư địa ở đặc trưng &amp; giải mã CRF:</strong> Baseline để <code>constrain_bio=False</code>, <code>Char-CNN</code> chỉ dùng 1 cửa sổ <code>k=3</code>, và chưa dùng đặc trưng hình thái/từ điển nghề nghiệp.</li>
+              </ul>
+            </div>
+
+            <div class="card card-navy">
+              <h3>Tiêu chí &amp; Ràng buộc thiết kế Extension (Pha 1)</h3>
+              <ul>
+                <li><strong>Phạm vi:</strong> Tập trung tối ưu <strong>BiLSTM-CRF</strong> (giữ nguyên backbone <code>2×256</code> và độ trễ <code>~3.1 ms/câu</code>); giữ PhoBERT/XLM-R làm mốc đối chiếu.</li>
+                <li><strong>Thước đo thành công:</strong> Tăng <strong>Macro F1</strong> (nhất là <code>JOB</code>) và <strong>OOV F1</strong> với điều kiện <strong>không tụt Micro F1</strong> trên Dev (<code>≤ 0.10%</code>).</li>
+                <li><strong>Kỷ luật Ablation (Ablation Hygiene):</strong> Giữ bảng baseline gốc sạch; chạy từng kỹ thuật độc lập trên <code>seed=42</code>; chỉ tune bias/siêu tham số trên <strong>Dev</strong>, chấm <strong>Test</strong> một lần cuối.</li>
+                <li><strong>Tái lập hoàn toàn:</strong> Không gán nhãn tay, không gọi API LLM sinh dữ liệu train; mọi cờ mới mặc định <code>false</code> để tương thích ngược 100%.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="callout">
+            <strong>Ý nghĩa học thuật:</strong> Thay vì chỉ chạy lại mô hình, Extension chứng minh chu trình <em>Phân tích lỗi Baseline → Giả thuyết mục tiêu → Can thiệp có kiểm soát → Kiểm chứng Ablation</em>.
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>VietnameseNER — Extension Preview (chờ duyệt trước khi gộp vào index.html)</span>
+          <span class="num">Slide 01 / 03</span>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           SLIDE 2: SO SÁNH CHI TIẾT BASELINE VS. EXTENSION (4 TRỤ CỘT)
+           =============================================================== -->
+      <section class="slide" data-title="So sánh Baseline vs. Extension theo 4 trụ cột">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">PREVIEW EXTENSION · PHẦN 2 / 3</div>
+            <div class="slide-title-text">So sánh trực tiếp: Baseline vs. Extension (4 trụ cột nâng cấp)</div>
+          </div>
+          <div class="slide-tag">Backbone 2×256 giữ nguyên</div>
+        </div>
+
+        <div class="slide-body">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 17%;">Trụ cột</th>
+                <th style="width: 24%;">Baseline (<code>bilstm_dropout_05</code>)</th>
+                <th style="width: 34%;">Extension Pha 1 (đề xuất)</th>
+                <th style="width: 25%;">Tác động mục tiêu</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Giải mã CRF</strong><br><span class="badge badge-green">Ưu tiên #1</span></td>
+                <td><code>constrain_bio=False</code>; không điều chỉnh bias đầu ra.</td>
+                <td>Bật <strong><code>constrain_bio=True</code></strong> (phạt <code>-1e4</code> chuyển tiếp IOB2 sai) + <strong>Logit Bias Tuning</strong> (<code>&Delta;b</code> cho <code>B/I-JOB</code> tune trên Dev).</td>
+                <td>Chặn đứt gãy chuỗi <code>O→I-X</code>; nâng Recall <code>JOB</code> nhanh với chi phí gần như bằng 0.</td>
+              </tr>
+              <tr>
+                <td><strong>2. Word Embedding</strong><br><span class="badge badge-green">Ưu tiên #2</span></td>
+                <td>Khởi tạo ngẫu nhiên 300d (<code>embedding.path: null</code>).</td>
+                <td>Nạp <strong>Pre-trained PhoW2V <code>word_300d</code></strong>, <code>freeze: false</code> (tải tự động vào <code>data/embeddings/</code>, log coverage).</td>
+                <td>Đánh thẳng điểm nghẽn <strong>OOV F1 (80.83%)</strong> nhờ không gian ngữ nghĩa báo chí Việt.</td>
+              </tr>
+              <tr>
+                <td><strong>3. Data-Centric</strong><br><span class="badge badge-orange">Ưu tiên #3</span></td>
+                <td>5.027 câu gốc; <code>JOB</code>=205, <code>TRANS</code>=226 (mất cân bằng nặng).</td>
+                <td>Tách 2 ablation: <strong>(a) Weighted Oversampling <code>2×</code></strong>; <strong>(b) Contextual Entity Replacement <code>2×</code></strong> từ pool <code>train</code> + từ điển ~50 cụm nghề nghiệp <code>word-level</code>.</td>
+                <td>Tăng tần suất gradient cho lớp hiếm, chống học vẹt khung câu, đảm bảo zero leakage.</td>
+              </tr>
+              <tr>
+                <td><strong>4. Char &amp; Đặc trưng</strong><br><span class="badge badge-navy">Ưu tiên #4</span></td>
+                <td><code>Char-CNN</code> 1 cửa sổ <code>k=3</code> (50 filters); không có đặc trưng hình thái/từ điển.</td>
+                <td><strong>Multi-scale Char-CNN</strong> <code>k∈{2,3,4}</code> + ghép <strong>vector nhị phân 5-bit</strong> (<code>is_title</code>, <code>is_upper</code>, <code>has_digit</code>, <code>has_underscore</code>, <code>in_job_lexicon</code>).</td>
+                <td>Tăng khả năng nhận diện cụm nghề nghiệp, tên riêng &amp; mã định danh <code>BNxxx</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="grid-2" style="margin-top: 2px;">
+            <div class="card card-accent-top">
+              <h3>Thiết kế tương thích ngược (Zero Breaking Changes)</h3>
+              <p>Toàn bộ tính năng mới trong <code>BiLSTMCRF</code> và <code>train_bilstm.py</code> được điều khiển qua cờ YAML (mặc định <code>false</code>), giữ nguyên 100% các checkpoint baseline và bộ kiểm thử <code>pytest</code> hiện có.</p>
+            </div>
+            <div class="card card-green-top">
+              <h3>Tại sao giữ nguyên BiLSTM <code>2×256</code>?</h3>
+              <p>Cố định kiến trúc lõi giúp cô lập rõ đóng góp của dữ liệu, biểu diễn đầu vào và giải mã CRF, đồng thời bảo toàn ưu thế độ trễ <code>~3.1 ms/câu</code> của mô hình tự cài đặt.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Đối chiếu chi tiết xem tại docs/bilstm_extension_vs_baseline.md</span>
+          <span class="num">Slide 02 / 03</span>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           SLIDE 3: LỘ TRÌNH ABLATION PHA 1 & MỞ RỘNG PHA 2
+           =============================================================== -->
+      <section class="slide" data-title="Kế hoạch Ablation Pha 1 & Lộ trình Pha 2">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">PREVIEW EXTENSION · PHẦN 3 / 3</div>
+            <div class="slide-title-text">Kế hoạch Ablation Pha 1, Bảng Theo Dõi &amp; Hướng Mở Rộng Pha 2</div>
+          </div>
+          <div class="slide-tag">Seed = 42 · Strict IOB2</div>
+        </div>
+
+        <div class="slide-body">
+          <div class="grid-2-wide-left" style="flex: 1;">
+            <!-- Left: Experiment Tracking Table -->
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              <h3 style="margin-bottom: 0;">Bảng theo dõi kết quả thực nghiệm Pha 1 (Test 3.000 câu)</h3>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Mã</th>
+                    <th>Cấu hình thử nghiệm</th>
+                    <th class="r">Micro F1</th>
+                    <th class="r">Macro F1</th>
+                    <th class="r">OOV F1</th>
+                    <th class="r">JOB F1</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="row-baseline">
+                    <td class="num">B0</td>
+                    <td>Baseline (<code>bilstm_dropout_05</code>)</td>
+                    <td class="r num">92.63%</td>
+                    <td class="r num">89.32%</td>
+                    <td class="r num">80.83%</td>
+                    <td class="r num">65.06%</td>
+                  </tr>
+                  <tr>
+                    <td class="num">E1</td>
+                    <td>+ <code>constrain_bio</code> &amp; Logit Bias (Dev) <span class="badge badge-green">Giữ</span></td>
+                    <td class="r num">92.48%</td>
+                    <td class="r num">89.50%</td>
+                    <td class="r num">79.25%</td>
+                    <td class="r num">65.82%</td>
+                  </tr>
+                  <tr>
+                    <td class="num">E2</td>
+                    <td>+ fastText vi 300d (96.51% cov) <span class="badge badge-muted">Loại</span></td>
+                    <td class="r num">92.43%</td>
+                    <td class="r num">88.91%</td>
+                    <td class="r num">79.42%</td>
+                    <td class="r num">61.69%</td>
+                  </tr>
+                  <tr>
+                    <td class="num">E3a</td>
+                    <td>+ Weighted Oversampling (<code>2×</code>) <span class="badge badge-muted">Loại</span></td>
+                    <td class="r num">91.99%</td>
+                    <td class="r num">88.41%</td>
+                    <td class="r num">79.14%</td>
+                    <td class="r num">62.73%</td>
+                  </tr>
+                  <tr>
+                    <td class="num">E3b</td>
+                    <td>+ Contextual Entity Replacement (<code>2×</code>) <span class="badge badge-green">Giữ</span></td>
+                    <td class="r num">92.67%</td>
+                    <td class="r num">89.79%</td>
+                    <td class="r num">80.99%</td>
+                    <td class="r num">66.87%</td>
+                  </tr>
+                  <tr>
+                    <td class="num">E4</td>
+                    <td>+ Multi-scale Char-CNN &amp; 5-bit Orth/Gaz <span class="badge badge-green">Giữ</span></td>
+                    <td class="r num">92.42%</td>
+                    <td class="r num">89.21%</td>
+                    <td class="r num">80.45%</td>
+                    <td class="r num">64.47%</td>
+                  </tr>
+                  <tr class="row-target">
+                    <td class="num">E*</td>
+                    <td><strong>Extension Combined (E1+E3b+E4)</strong></td>
+                    <td class="r num"><strong>93.10%</strong></td>
+                    <td class="r num"><strong>90.49%</strong></td>
+                    <td class="r num"><strong>82.24%</strong></td>
+                    <td class="r num"><strong>67.28%</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Right: Phase 2 Roadmap -->
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+              <div class="card card-accent-top" style="flex: 1;">
+                <h3>Pha 2 — Mở rộng với Transformer</h3>
+                <p style="font-size: 12.8px; margin-bottom: 8px; color: var(--text-muted);">Triển khai khi có checkpoint PhoBERT / XLM-R và GPU:</p>
+                <ul>
+                  <li><strong>Knowledge Distillation:</strong> Chưng cất ma trận phát xạ mềm từ <code>PhoBERT-CRF</code> sang <code>BiLSTM-CRF</code> bằng <code>α·L_CRF + (1-α)·L_KL</code> — giữ độ trễ <code>~3.3 ms</code>.</li>
+                  <li><strong>Cross-Sentence Context:</strong> Ghép câu đứng ngay trước khi fine-tune PhoBERT/XLM-R để giải quyết lỗi tách chủ thể liên câu cho <code>JOB</code>.</li>
+                  <li><strong>Model Ensembling:</strong> Tổ hợp emissions chuẩn hóa của PhoBERT + XLM-R + BiLSTM Extension trước Viterbi.</li>
+                </ul>
+              </div>
+
+              <div class="callout-accent">
+                <strong>Kết luận Pha 1:</strong> Tổ hợp <code>E*</code> vượt Baseline trên <strong>mọi chỉ số</strong> (Micro <strong>+0.47%</strong>, Macro <strong>+1.17%</strong>, OOV <strong>+1.41%</strong>, <code>JOB</code> <strong>+2.22%</strong>, <code>NAME</code> <strong>+3.84%</strong>, <code>TRANS</code> <strong>+3.79%</strong>) ở cùng tốc độ <code>3.34 ms/câu</code>.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Mốc tham chiếu PhoBERT-CRF: Micro 95.93% · Macro 94.56% · OOV 92.54% · JOB 79.66%</span>
+          <span class="num">Slide 03 / 03</span>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Navigation HUD -->
+  <div class="hud" id="hud">
+    <button id="btnPrev" type="button">← Trước</button>
+    <div class="progress-track" id="progressTrack">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <span class="hud-counter" id="hudCounter">01 / 03</span>
+    <button id="btnNext" type="button">Sau →</button>
+    <button id="btnFull" type="button">Toàn màn hình</button>
+  </div>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const total = slides.length;
+      const viewport = document.getElementById('deckViewport');
+      const hudCounter = document.getElementById('hudCounter');
+      const progressFill = document.getElementById('progressFill');
+      const progressTrack = document.getElementById('progressTrack');
+      let current = 0;
+
+      function pad(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function fitSlide() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const scale = Math.min(vw / 1280, vh / 720);
+        viewport.style.transform = 'translate(-50%, -50%) scale(' + scale + ')';
+      }
+
+      function showSlide(index, updateHash = true) {
+        current = Math.max(0, Math.min(total - 1, index));
+        slides.forEach((s, i) => s.classList.toggle('active', i === current));
+        hudCounter.textContent = pad(current + 1) + ' / ' + pad(total);
+        progressFill.style.width = (((current + 1) / total) * 100) + '%';
+        if (updateHash) {
+          history.replaceState(null, '', '#slide-' + (current + 1));
+        }
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+        } else {
+          document.exitFullscreen && document.exitFullscreen();
+        }
+      }
+
+      document.getElementById('btnPrev').addEventListener('click', () => showSlide(current - 1));
+      document.getElementById('btnNext').addEventListener('click', () => showSlide(current + 1));
+      document.getElementById('btnFull').addEventListener('click', toggleFullscreen);
+
+      progressTrack.addEventListener('click', (e) => {
+        const rect = progressTrack.getBoundingClientRect();
+        const ratio = (e.clientX - rect.left) / rect.width;
+        showSlide(Math.floor(ratio * total));
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+          e.preventDefault();
+          showSlide(current + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          showSlide(current - 1);
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          showSlide(0);
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          showSlide(total - 1);
+        } else if (e.key === 'f' || e.key === 'F') {
+          toggleFullscreen();
+        }
+      });
+
+      let lastWheel = 0;
+      window.addEventListener('wheel', (e) => {
+        if (e.ctrlKey || Math.abs(e.deltaY) < 15) return;
+        e.preventDefault();
+        const now = Date.now();
+        if (now - lastWheel < 350) return;
+        lastWheel = now;
+        showSlide(e.deltaY > 0 ? current + 1 : current - 1);
+      }, { passive: false });
+
+      window.addEventListener('resize', fitSlide);
+
+      const match = window.location.hash.match(/^#slide-(\d+)$/);
+      const startIdx = match ? (parseInt(match[1], 10) - 1) : 0;
+      fitSlide();
+      showSlide(startIdx, false);
+    })();
+  </script>
+</body>
+</html>

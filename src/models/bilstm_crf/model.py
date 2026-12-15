@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Dict, List
+from typing import Dict, List, Sequence
 import numpy as np
 import torch
 import torch.nn as nn
@@ -28,9 +28,11 @@ class BiLSTMCRF(nn.Module):
         freeze_emb: bool = False,
         char_dim: int = 30,
         char_filters: int = 50,
+        char_kernel_sizes: Sequence[int] | None = None,
         use_char: bool = True,
         char_encoder_type: str = "cnn",  # "cnn" hoặc "bilstm"
         char_dropout: float = 0.5,
+        orth_dim: int = 0,
         hidden: int = 256,
         num_layers: int = 2,
         dropout: float = 0.33,
@@ -46,6 +48,7 @@ class BiLSTMCRF(nn.Module):
         self.unk_idx = unk_idx
         self.word_dropout = word_dropout
         self.use_char = use_char and n_chars > 0
+        self.orth_dim = int(orth_dim)
         self.use_crf = use_crf
 
         self.word_emb = nn.Embedding(vocab_size, word_dim, padding_idx=pad_idx)
@@ -68,10 +71,13 @@ class BiLSTMCRF(nn.Module):
                     n_chars,
                     char_dim=char_dim,
                     num_filters=char_filters,
+                    kernel_sizes=char_kernel_sizes,
                     dropout=char_dropout,
                     pad_idx=pad_idx,
                 )
             in_dim += self.char_enc.out_dim
+        if self.orth_dim > 0:
+            in_dim += self.orth_dim
 
         self.drop_in = nn.Dropout(dropout)
         self.lstm = nn.LSTM(
@@ -95,6 +101,7 @@ class BiLSTMCRF(nn.Module):
         words: torch.Tensor,
         chars: torch.Tensor,
         lengths: torch.Tensor,
+        orth_feats: torch.Tensor | None = None,
     ) -> torch.Tensor:
         # Word dropout: thay ngẫu nhiên một số từ bằng UNK khi train để chống dựa dẫm word id
         if self.training and self.word_dropout > 0:
@@ -104,6 +111,14 @@ class BiLSTMCRF(nn.Module):
         x = self.word_emb(words)
         if self.use_char:
             x = torch.cat([x, self.char_enc(chars)], dim=-1)
+        if self.orth_dim > 0:
+            if orth_feats is None:
+                orth_feats = torch.zeros(
+                    (words.size(0), words.size(1), self.orth_dim),
+                    dtype=x.dtype,
+                    device=x.device,
+                )
+            x = torch.cat([x, orth_feats.to(dtype=x.dtype, device=x.device)], dim=-1)
         x = self.drop_in(x)
 
         T = x.size(1)
@@ -115,7 +130,9 @@ class BiLSTMCRF(nn.Module):
         return self.fc(self.drop_out(out))  # [B, T, num_tags]
 
     def loss(self, batch: Dict[str, torch.Tensor]) -> torch.Tensor:
-        emissions = self._emissions(batch["words"], batch["chars"], batch["lengths"])
+        emissions = self._emissions(
+            batch["words"], batch["chars"], batch["lengths"], batch.get("orth_feats")
+        )
         if self.use_crf:
             return self.crf(emissions, batch["tags"], batch["mask"], reduction="mean")
         mask = batch["mask"]
@@ -124,11 +141,19 @@ class BiLSTMCRF(nn.Module):
         return F.cross_entropy(emissions[mask], batch["tags"][mask], reduction="mean")
 
     @torch.no_grad()
-    def predict(self, batch: Dict[str, torch.Tensor]) -> List[List[int]]:
+    def predict(
+        self,
+        batch: Dict[str, torch.Tensor],
+        logit_bias: torch.Tensor | None = None,
+    ) -> List[List[int]]:
         was_training = self.training
         self.eval()
         try:
-            emissions = self._emissions(batch["words"], batch["chars"], batch["lengths"])
+            emissions = self._emissions(
+                batch["words"], batch["chars"], batch["lengths"], batch.get("orth_feats")
+            )
+            if logit_bias is not None:
+                emissions = emissions + logit_bias.to(dtype=emissions.dtype, device=emissions.device).view(1, 1, -1)
             if self.use_crf:
                 return self.crf.decode(emissions, batch["mask"])
             pred_ids = emissions.argmax(dim=-1)

@@ -834,348 +834,378 @@ should_show_results = (inference_mode == "json") or bool(st.session_state.get("h
 text_to_eval = user_text.strip()
 lookup_key = normalize_lookup_key(text_to_eval) if text_to_eval else ""
 
-# Chia 3 cột so sánh trực tiếp
-col1, col2, col3 = st.columns(3)
+# Chọn chế độ xem: Cả 3 mô hình song song hoặc mở rộng riêng 1 mô hình toàn màn hình
+if "focused_model" not in st.session_state:
+    st.session_state["focused_model"] = "all"
+
+chosen_focus = st.segmented_control(
+    "Chế độ hiển thị mô hình",
+    label_visibility="collapsed",
+    options=["all", "bilstm", "phobert", "llm"],
+    default=st.session_state["focused_model"],
+    format_func=lambda m: {
+        "all": "📊 Cả 3 mô hình",
+        "bilstm": "🔍 Mở rộng: 1. BiLSTM-CRF",
+        "phobert": "🔍 Mở rộng: 2. PhoBERT-CRF",
+        "llm": "🔍 Mở rộng: 3. LLM",
+    }[m],
+    selection_mode="single",
+    required=True,
+    key="main_focused_model",
+)
+if chosen_focus:
+    st.session_state["focused_model"] = chosen_focus
+focused_model = st.session_state["focused_model"]
+
+if focused_model == "all":
+    col1, col2, col3 = st.columns(3)
+else:
+    col1 = st.container() if focused_model == "bilstm" else None
+    col2 = st.container() if focused_model == "phobert" else None
+    col3 = st.container() if focused_model == "llm" else None
 
 # ----------------------------------------------------
 # CỘT 1: BiLSTM-CRF (From Scratch - TV1)
 # ----------------------------------------------------
-with col1:
-    card1_placeholder = st.empty()
-    if not text_to_eval:
-        card1_html = render_model_card(
-            title="1. BiLSTM-CRF",
-            subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
-            title_color="var(--ner-title-bilstm)",
-            status_badge="⏸️ Chờ nhập liệu",
-            status_message="Vui lòng nhập văn bản hoặc bấm '🎲 Random' để nạp câu kiểm thử.",
-        )
-    elif not should_show_results:
-        card1_html = render_model_card(
-            title="1. BiLSTM-CRF",
-            subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
-            title_color="var(--ner-title-bilstm)",
-            status_badge="⏸️ Chờ kích hoạt",
-            status_message="Nhấn nút '🚀 So Sánh 3 Mô Hình' ở trên để bắt đầu suy luận.",
-        )
-    else:
-        if btn_predict or st.session_state.get("bilstm_card_result") is None:
-            if inference_mode == "json":
-                pre_bilstm = get_precomputed_bilstm_index().get(lookup_key)
-                if pre_bilstm is not None:
-                    tokens1, tags1 = pre_bilstm
-                    card1_html = render_model_card(
-                        title="1. BiLSTM-CRF",
-                        subtitle="Char-CNN + Word2Vec + CRF (test_pred.tsv)",
-                        title_color="var(--ner-title-bilstm)",
-                        custom_badge="📦 Từ file lưu sẵn",
-                        tokens=tokens1,
-                        tags=tags1,
-                    )
-                else:
-                    card1_html = render_model_card(
-                        title="1. BiLSTM-CRF",
-                        subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
-                        title_color="var(--ner-title-bilstm)",
-                        status_badge="ℹ️ Ngoài tập test",
-                        status_message="Câu này không nằm trong 3.000 câu test đã lưu sẵn. Bấm '🎲 Random' hoặc chuyển sang '⚡ Inference trực tiếp' để chạy mô hình thật.",
-                    )
-            else:
-                if not model_loader.bilstm_done.is_set():
-                    card1_placeholder.markdown(
-                        render_model_card(
-                            title="1. BiLSTM-CRF",
-                            subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
-                            title_color="var(--ner-title-bilstm)",
-                            loading_badge="Đang nạp model",
-                            loading_message="Đang hoàn tất nạp checkpoint BiLSTM-CRF...",
-                            loading_detail="Mô hình đang được nạp ngầm vào RAM và sẽ suy luận ngay khi sẵn sàng.",
-                        ),
-                        unsafe_allow_html=True,
-                    )
-                bilstm_model, bilstm_status = model_loader.wait_bilstm()
-                if bilstm_model is not None:
-                    try:
-                        t0 = time.perf_counter()
-                        pred_pairs = bilstm_model.predict(text_to_eval)
-                        lat1 = (time.perf_counter() - t0) * 1000.0
-                        tokens1 = [p[0] for p in pred_pairs]
-                        tags1 = [p[1] for p in pred_pairs]
+if col1 is not None:
+    with col1:
+        card1_placeholder = st.empty()
+        if not text_to_eval:
+            card1_html = render_model_card(
+                title="1. BiLSTM-CRF",
+                subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
+                title_color="var(--ner-title-bilstm)",
+                status_badge="⏸️ Chờ nhập liệu",
+                status_message="Vui lòng nhập văn bản hoặc bấm '🎲 Random' để nạp câu kiểm thử.",
+            )
+        elif not should_show_results:
+            card1_html = render_model_card(
+                title="1. BiLSTM-CRF",
+                subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
+                title_color="var(--ner-title-bilstm)",
+                status_badge="⏸️ Chờ kích hoạt",
+                status_message="Nhấn nút '🚀 So Sánh 3 Mô Hình' ở trên để bắt đầu suy luận.",
+            )
+        else:
+            if btn_predict or st.session_state.get("bilstm_card_result") is None:
+                if inference_mode == "json":
+                    pre_bilstm = get_precomputed_bilstm_index().get(lookup_key)
+                    if pre_bilstm is not None:
+                        tokens1, tags1 = pre_bilstm
                         card1_html = render_model_card(
                             title="1. BiLSTM-CRF",
-                            subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
+                            subtitle="Char-CNN + Word2Vec + CRF (test_pred.tsv)",
                             title_color="var(--ner-title-bilstm)",
-                            latency_ms=lat1,
+                            custom_badge="📦 Từ file lưu sẵn",
                             tokens=tokens1,
                             tags=tags1,
                         )
-                    except Exception as e:
+                    else:
                         card1_html = render_model_card(
                             title="1. BiLSTM-CRF",
                             subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
                             title_color="var(--ner-title-bilstm)",
-                            error_message=f"Lỗi khi thực thi mô hình BiLSTM-CRF: {e}",
+                            status_badge="ℹ️ Ngoài tập test",
+                            status_message="Câu này không nằm trong 3.000 câu test đã lưu sẵn. Bấm '🎲 Random' hoặc chuyển sang '⚡ Inference trực tiếp' để chạy mô hình thật.",
                         )
                 else:
-                    card1_html = render_model_card(
-                        title="1. BiLSTM-CRF",
-                        subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
-                        title_color="var(--ner-title-bilstm)",
-                        status_message=f"Không thể nạp checkpoint BiLSTM-CRF ({bilstm_status}). Vui lòng kiểm tra file checkpoints/bilstm_crf/best.pt.",
-                    )
-            st.session_state["bilstm_card_result"] = card1_html
-        else:
-            card1_html = st.session_state["bilstm_card_result"]
+                    if not model_loader.bilstm_done.is_set():
+                        card1_placeholder.markdown(
+                            render_model_card(
+                                title="1. BiLSTM-CRF",
+                                subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
+                                title_color="var(--ner-title-bilstm)",
+                                loading_badge="Đang nạp model",
+                                loading_message="Đang hoàn tất nạp checkpoint BiLSTM-CRF...",
+                                loading_detail="Mô hình đang được nạp ngầm vào RAM và sẽ suy luận ngay khi sẵn sàng.",
+                            ),
+                            unsafe_allow_html=True,
+                        )
+                    bilstm_model, bilstm_status = model_loader.wait_bilstm()
+                    if bilstm_model is not None:
+                        try:
+                            t0 = time.perf_counter()
+                            pred_pairs = bilstm_model.predict(text_to_eval)
+                            lat1 = (time.perf_counter() - t0) * 1000.0
+                            tokens1 = [p[0] for p in pred_pairs]
+                            tags1 = [p[1] for p in pred_pairs]
+                            card1_html = render_model_card(
+                                title="1. BiLSTM-CRF",
+                                subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
+                                title_color="var(--ner-title-bilstm)",
+                                latency_ms=lat1,
+                                tokens=tokens1,
+                                tags=tags1,
+                            )
+                        except Exception as e:
+                            card1_html = render_model_card(
+                                title="1. BiLSTM-CRF",
+                                subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
+                                title_color="var(--ner-title-bilstm)",
+                                error_message=f"Lỗi khi thực thi mô hình BiLSTM-CRF: {e}",
+                            )
+                    else:
+                        card1_html = render_model_card(
+                            title="1. BiLSTM-CRF",
+                            subtitle="Char-CNN + Word2Vec + CRF (From scratch)",
+                            title_color="var(--ner-title-bilstm)",
+                            status_message=f"Không thể nạp checkpoint BiLSTM-CRF ({bilstm_status}). Vui lòng kiểm tra file checkpoints/bilstm_crf/best.pt.",
+                        )
+                st.session_state["bilstm_card_result"] = card1_html
+            else:
+                card1_html = st.session_state["bilstm_card_result"]
 
-    card1_placeholder.markdown(card1_html, unsafe_allow_html=True)
+        card1_placeholder.markdown(card1_html, unsafe_allow_html=True)
 
 # ----------------------------------------------------
 # CỘT 2: PhoBERT-CRF (Pretrained SOTA - TV2)
 # ----------------------------------------------------
-with col2:
-    card2_placeholder = st.empty()
-    phobert_subtitle = "vinai/phobert-base-v2 + CRF (Pretrained)"
-    if model_loader.phobert_model is not None:
-        m_cfg = model_loader.phobert_model.cfg.get("model", {})
-        head_name = "CRF" if m_cfg.get("use_crf", True) else "Linear"
-        phobert_subtitle = f"{m_cfg.get('name', 'vinai/phobert-base-v2')} + {head_name} (Pretrained)"
+if col2 is not None:
+    with col2:
+        card2_placeholder = st.empty()
+        phobert_subtitle = "vinai/phobert-base-v2 + CRF (Pretrained)"
+        if model_loader.phobert_model is not None:
+            m_cfg = model_loader.phobert_model.cfg.get("model", {})
+            head_name = "CRF" if m_cfg.get("use_crf", True) else "Linear"
+            phobert_subtitle = f"{m_cfg.get('name', 'vinai/phobert-base-v2')} + {head_name} (Pretrained)"
 
-    if not text_to_eval:
-        card2_html = render_model_card(
-            title="2. PhoBERT-CRF",
-            subtitle=phobert_subtitle,
-            title_color="var(--ner-title-phobert)",
-            status_badge="⏸️ Chờ nhập liệu",
-            status_message="Vui lòng nhập văn bản hoặc bấm '🎲 Random' để nạp câu kiểm thử.",
-        )
-    elif not should_show_results:
-        card2_html = render_model_card(
-            title="2. PhoBERT-CRF",
-            subtitle=phobert_subtitle,
-            title_color="var(--ner-title-phobert)",
-            status_badge="⏸️ Chờ kích hoạt",
-            status_message="Nhấn nút '🚀 So Sánh 3 Mô Hình' ở trên để bắt đầu suy luận.",
-        )
-    else:
-        if btn_predict or st.session_state.get("phobert_card_result") is None:
-            if inference_mode == "json":
-                pre_phobert = get_precomputed_phobert_index().get(lookup_key)
-                if pre_phobert is not None:
-                    tokens2, tags2 = pre_phobert
-                    card2_html = render_model_card(
-                        title="2. PhoBERT-CRF",
-                        subtitle="vinai/phobert-base-v2 + CRF (test_pred.tsv)",
-                        title_color="var(--ner-title-phobert)",
-                        custom_badge="📦 Từ file lưu sẵn",
-                        tokens=tokens2,
-                        tags=tags2,
-                    )
-                else:
-                    card2_html = render_model_card(
-                        title="2. PhoBERT-CRF",
-                        subtitle=phobert_subtitle,
-                        title_color="var(--ner-title-phobert)",
-                        status_badge="ℹ️ Ngoài tập test",
-                        status_message="Câu này không nằm trong 3.000 câu test đã lưu sẵn. Bấm '🎲 Random' hoặc chuyển sang '⚡ Inference trực tiếp' để chạy mô hình thật.",
-                    )
-            else:
-                if not model_loader.phobert_done.is_set():
-                    card2_placeholder.markdown(
-                        render_model_card(
-                            title="2. PhoBERT-CRF",
-                            subtitle=phobert_subtitle,
-                            title_color="var(--ner-title-phobert)",
-                            loading_badge="Đang nạp model",
-                            loading_message="Đang hoàn tất nạp checkpoint PhoBERT-CRF...",
-                            loading_detail="Mô hình đang được nạp ngầm vào RAM và sẽ suy luận ngay khi sẵn sàng.",
-                        ),
-                        unsafe_allow_html=True,
-                    )
-                phobert_model, phobert_status = model_loader.wait_phobert()
-                if phobert_model is not None:
-                    m_cfg = phobert_model.cfg.get("model", {})
-                    head_name = "CRF" if m_cfg.get("use_crf", True) else "Linear"
-                    phobert_subtitle = f"{m_cfg.get('name', 'vinai/phobert-base-v2')} + {head_name} (Pretrained)"
-                    try:
-                        t0 = time.perf_counter()
-                        pred_pairs2 = phobert_model.predict(text_to_eval)
-                        lat2 = (time.perf_counter() - t0) * 1000.0
-                        tokens2 = [p[0] for p in pred_pairs2]
-                        tags2 = [p[1] for p in pred_pairs2]
+        if not text_to_eval:
+            card2_html = render_model_card(
+                title="2. PhoBERT-CRF",
+                subtitle=phobert_subtitle,
+                title_color="var(--ner-title-phobert)",
+                status_badge="⏸️ Chờ nhập liệu",
+                status_message="Vui lòng nhập văn bản hoặc bấm '🎲 Random' để nạp câu kiểm thử.",
+            )
+        elif not should_show_results:
+            card2_html = render_model_card(
+                title="2. PhoBERT-CRF",
+                subtitle=phobert_subtitle,
+                title_color="var(--ner-title-phobert)",
+                status_badge="⏸️ Chờ kích hoạt",
+                status_message="Nhấn nút '🚀 So Sánh 3 Mô Hình' ở trên để bắt đầu suy luận.",
+            )
+        else:
+            if btn_predict or st.session_state.get("phobert_card_result") is None:
+                if inference_mode == "json":
+                    pre_phobert = get_precomputed_phobert_index().get(lookup_key)
+                    if pre_phobert is not None:
+                        tokens2, tags2 = pre_phobert
                         card2_html = render_model_card(
                             title="2. PhoBERT-CRF",
-                            subtitle=phobert_subtitle,
+                            subtitle="vinai/phobert-base-v2 + CRF (test_pred.tsv)",
                             title_color="var(--ner-title-phobert)",
-                            latency_ms=lat2,
+                            custom_badge="📦 Từ file lưu sẵn",
                             tokens=tokens2,
                             tags=tags2,
                         )
-                    except Exception as e:
+                    else:
                         card2_html = render_model_card(
                             title="2. PhoBERT-CRF",
                             subtitle=phobert_subtitle,
                             title_color="var(--ner-title-phobert)",
-                            error_message=f"Lỗi khi thực thi mô hình PhoBERT-CRF: {e}",
+                            status_badge="ℹ️ Ngoài tập test",
+                            status_message="Câu này không nằm trong 3.000 câu test đã lưu sẵn. Bấm '🎲 Random' hoặc chuyển sang '⚡ Inference trực tiếp' để chạy mô hình thật.",
                         )
                 else:
-                    card2_html = render_model_card(
-                        title="2. PhoBERT-CRF",
-                        subtitle=phobert_subtitle,
-                        title_color="var(--ner-title-phobert)",
-                        status_message=f"Không thể nạp checkpoint PhoBERT ({phobert_status}). Vui lòng kiểm tra file checkpoints/phobert/best.pt.",
-                    )
-            st.session_state["phobert_card_result"] = card2_html
-        else:
-            card2_html = st.session_state["phobert_card_result"]
+                    if not model_loader.phobert_done.is_set():
+                        card2_placeholder.markdown(
+                            render_model_card(
+                                title="2. PhoBERT-CRF",
+                                subtitle=phobert_subtitle,
+                                title_color="var(--ner-title-phobert)",
+                                loading_badge="Đang nạp model",
+                                loading_message="Đang hoàn tất nạp checkpoint PhoBERT-CRF...",
+                                loading_detail="Mô hình đang được nạp ngầm vào RAM và sẽ suy luận ngay khi sẵn sàng.",
+                            ),
+                            unsafe_allow_html=True,
+                        )
+                    phobert_model, phobert_status = model_loader.wait_phobert()
+                    if phobert_model is not None:
+                        m_cfg = phobert_model.cfg.get("model", {})
+                        head_name = "CRF" if m_cfg.get("use_crf", True) else "Linear"
+                        phobert_subtitle = f"{m_cfg.get('name', 'vinai/phobert-base-v2')} + {head_name} (Pretrained)"
+                        try:
+                            t0 = time.perf_counter()
+                            pred_pairs2 = phobert_model.predict(text_to_eval)
+                            lat2 = (time.perf_counter() - t0) * 1000.0
+                            tokens2 = [p[0] for p in pred_pairs2]
+                            tags2 = [p[1] for p in pred_pairs2]
+                            card2_html = render_model_card(
+                                title="2. PhoBERT-CRF",
+                                subtitle=phobert_subtitle,
+                                title_color="var(--ner-title-phobert)",
+                                latency_ms=lat2,
+                                tokens=tokens2,
+                                tags=tags2,
+                            )
+                        except Exception as e:
+                            card2_html = render_model_card(
+                                title="2. PhoBERT-CRF",
+                                subtitle=phobert_subtitle,
+                                title_color="var(--ner-title-phobert)",
+                                error_message=f"Lỗi khi thực thi mô hình PhoBERT-CRF: {e}",
+                            )
+                    else:
+                        card2_html = render_model_card(
+                            title="2. PhoBERT-CRF",
+                            subtitle=phobert_subtitle,
+                            title_color="var(--ner-title-phobert)",
+                            status_message=f"Không thể nạp checkpoint PhoBERT ({phobert_status}). Vui lòng kiểm tra file checkpoints/phobert/best.pt.",
+                        )
+                st.session_state["phobert_card_result"] = card2_html
+            else:
+                card2_html = st.session_state["phobert_card_result"]
 
-    card2_placeholder.markdown(card2_html, unsafe_allow_html=True)
+        card2_placeholder.markdown(card2_html, unsafe_allow_html=True)
 
 # ----------------------------------------------------
 # CỘT 3: LLM In-Context Learning (TV3) - CHỈ CHẠY KHI NHẤN NÚT
 # ----------------------------------------------------
-with col3:
-    llm_strategy_name = "Few-shot" if shot_type == "few_shot" else "Zero-shot"
-    llm_title = "3. LLM"
-    llm_subtitle = f"{model_name} • {llm_strategy_name}"
-    card3_placeholder = st.empty()
+if col3 is not None:
+    with col3:
+        llm_strategy_name = "Few-shot" if shot_type == "few_shot" else "Zero-shot"
+        llm_title = "3. LLM"
+        llm_subtitle = f"{model_name} • {llm_strategy_name}"
+        card3_placeholder = st.empty()
 
-    if not text_to_eval:
-        card3_html = render_model_card(
-            title=llm_title,
-            subtitle=llm_subtitle,
-            title_color="var(--ner-title-llm)",
-            status_badge="⏸️ Chờ nhập liệu",
-            status_message="Vui lòng nhập văn bản hoặc bấm '🎲 Random' để nạp câu kiểm thử.",
-        )
-        card3_placeholder.markdown(card3_html, unsafe_allow_html=True)
-    elif not should_show_results:
-        card3_html = render_model_card(
-            title=llm_title,
-            subtitle=llm_subtitle,
-            title_color="var(--ner-title-llm)",
-            status_badge="⏸️ Chờ kích hoạt",
-            status_message="Nhấn nút '🚀 So Sánh 3 Mô Hình' ở trên để gửi prompt tới LLM.",
-        )
-        card3_placeholder.markdown(card3_html, unsafe_allow_html=True)
-    else:
-        if btn_predict or st.session_state.get("llm_card_result") is None:
-            if inference_mode == "json":
-                pre_llm = get_precomputed_llm_index(shot_type).get(lookup_key)
-                if pre_llm is not None:
-                    tokens3, tags3 = pre_llm
+        if not text_to_eval:
+            card3_html = render_model_card(
+                title=llm_title,
+                subtitle=llm_subtitle,
+                title_color="var(--ner-title-llm)",
+                status_badge="⏸️ Chờ nhập liệu",
+                status_message="Vui lòng nhập văn bản hoặc bấm '🎲 Random' để nạp câu kiểm thử.",
+            )
+            card3_placeholder.markdown(card3_html, unsafe_allow_html=True)
+        elif not should_show_results:
+            card3_html = render_model_card(
+                title=llm_title,
+                subtitle=llm_subtitle,
+                title_color="var(--ner-title-llm)",
+                status_badge="⏸️ Chờ kích hoạt",
+                status_message="Nhấn nút '🚀 So Sánh 3 Mô Hình' ở trên để gửi prompt tới LLM.",
+            )
+            card3_placeholder.markdown(card3_html, unsafe_allow_html=True)
+        else:
+            if btn_predict or st.session_state.get("llm_card_result") is None:
+                if inference_mode == "json":
+                    pre_llm = get_precomputed_llm_index(shot_type).get(lookup_key)
+                    if pre_llm is not None:
+                        tokens3, tags3 = pre_llm
+                        card3_html = render_model_card(
+                            title=llm_title,
+                            subtitle=f"gemini-3.5-flash-lite • {llm_strategy_name} (JSON)",
+                            title_color="var(--ner-title-llm)",
+                            custom_badge="📦 Từ file JSON",
+                            tokens=tokens3,
+                            tags=tags3,
+                        )
+                    else:
+                        card3_html = render_model_card(
+                            title=llm_title,
+                            subtitle=f"gemini-3.5-flash-lite • {llm_strategy_name} (JSON)",
+                            title_color="var(--ner-title-llm)",
+                            status_badge="ℹ️ Ngoài tập test",
+                            status_message="Câu này không nằm trong 3.000 câu test đã lưu sẵn trong file JSON. Bấm '🎲 Random' hoặc chuyển sang '⚡ Inference trực tiếp' để gọi API.",
+                        )
+                elif not api_key:
                     card3_html = render_model_card(
                         title=llm_title,
-                        subtitle=f"gemini-3.5-flash-lite • {llm_strategy_name} (JSON)",
+                        subtitle=llm_subtitle,
                         title_color="var(--ner-title-llm)",
-                        custom_badge="📦 Từ file JSON",
-                        tokens=tokens3,
-                        tags=tags3,
+                        status_badge="⚠️ Thiếu API Key",
+                        status_message=f"Chưa tìm thấy biến môi trường {api_key_env_var} trong file .env. Vui lòng cấu hình {api_key_env_var}=... trong file .env để gọi mô hình.",
                     )
                 else:
-                    card3_html = render_model_card(
-                        title=llm_title,
-                        subtitle=f"gemini-3.5-flash-lite • {llm_strategy_name} (JSON)",
-                        title_color="var(--ner-title-llm)",
-                        status_badge="ℹ️ Ngoài tập test",
-                        status_message="Câu này không nằm trong 3.000 câu test đã lưu sẵn trong file JSON. Bấm '🎲 Random' hoặc chuyển sang '⚡ Inference trực tiếp' để gọi API.",
-                    )
-            elif not api_key:
-                card3_html = render_model_card(
-                    title=llm_title,
-                    subtitle=llm_subtitle,
-                    title_color="var(--ner-title-llm)",
-                    status_badge="⚠️ Thiếu API Key",
-                    status_message=f"Chưa tìm thấy biến môi trường {api_key_env_var} trong file .env. Vui lòng cấu hình {api_key_env_var}=... trong file .env để gọi mô hình.",
-                )
-            else:
-                def _render_llm_loading(
-                    badge: str,
-                    message: str,
-                    detail: str,
-                    tone: str = "info",
-                ) -> None:
-                    loading_html = render_model_card(
-                        title=llm_title,
-                        subtitle=llm_subtitle,
-                        title_color="var(--ner-title-llm)",
-                        loading_badge=badge,
-                        loading_message=message,
-                        loading_detail=detail,
-                        loading_tone=tone,
-                    )
-                    card3_placeholder.markdown(loading_html, unsafe_allow_html=True)
-
-                def _on_llm_status(status: Dict[str, Any]) -> None:
-                    state = status.get("state")
-                    attempt = status.get("attempt", 1)
-                    max_retries = status.get("max_retries", 4)
-                    if state == "sending":
-                        if attempt <= 1:
-                            _render_llm_loading(
-                                badge="Đang gửi request",
-                                message=f"Đang gửi request tới {model_name}...",
-                                detail=f"Chiến lược {llm_strategy_name} • Đang chờ phản hồi từ máy chủ API (Lần {attempt}/{max_retries})...",
-                                tone="info",
-                            )
-                        else:
-                            _render_llm_loading(
-                                badge=f"Đang gửi lại ({attempt}/{max_retries})",
-                                message=f"Đang gửi lại request tới {model_name} (Lần {attempt}/{max_retries})...",
-                                detail=f"Chiến lược {llm_strategy_name} • Đang chờ phản hồi từ máy chủ API...",
-                                tone="info",
-                            )
-                    elif state == "retrying_wait":
-                        next_attempt = status.get("next_attempt", attempt + 1)
-                        wait_s = status.get("wait_seconds", 2)
-                        err_raw = str(status.get("error", "")).strip()
-                        err_brief = err_raw.splitlines()[0][:140] if err_raw else "Lỗi kết nối tạm thời"
-                        _render_llm_loading(
-                            badge=f"Chờ gửi lại ({next_attempt}/{max_retries})",
-                            message=f"Đang chờ {wait_s}s trước khi gửi lại request (Lần {next_attempt}/{max_retries})...",
-                            detail=f"Lần {attempt} gặp sự cố: {err_brief}",
-                            tone="warning",
+                    def _render_llm_loading(
+                        badge: str,
+                        message: str,
+                        detail: str,
+                        tone: str = "info",
+                    ) -> None:
+                        loading_html = render_model_card(
+                            title=llm_title,
+                            subtitle=llm_subtitle,
+                            title_color="var(--ner-title-llm)",
+                            loading_badge=badge,
+                            loading_message=message,
+                            loading_detail=detail,
+                            loading_tone=tone,
                         )
+                        card3_placeholder.markdown(loading_html, unsafe_allow_html=True)
 
-                _render_llm_loading(
-                    badge="Đang gửi request",
-                    message=f"Đang gửi request tới {model_name}...",
-                    detail=f"Chiến lược {llm_strategy_name} • Đang chuẩn bị và chờ phản hồi từ máy chủ API...",
-                    tone="info",
-                )
+                    def _on_llm_status(status: Dict[str, Any]) -> None:
+                        state = status.get("state")
+                        attempt = status.get("attempt", 1)
+                        max_retries = status.get("max_retries", 4)
+                        if state == "sending":
+                            if attempt <= 1:
+                                _render_llm_loading(
+                                    badge="Đang gửi request",
+                                    message=f"Đang gửi request tới {model_name}...",
+                                    detail=f"Chiến lược {llm_strategy_name} • Đang chờ phản hồi từ máy chủ API (Lần {attempt}/{max_retries})...",
+                                    tone="info",
+                                )
+                            else:
+                                _render_llm_loading(
+                                    badge=f"Đang gửi lại ({attempt}/{max_retries})",
+                                    message=f"Đang gửi lại request tới {model_name} (Lần {attempt}/{max_retries})...",
+                                    detail=f"Chiến lược {llm_strategy_name} • Đang chờ phản hồi từ máy chủ API...",
+                                    tone="info",
+                                )
+                        elif state == "retrying_wait":
+                            next_attempt = status.get("next_attempt", attempt + 1)
+                            wait_s = status.get("wait_seconds", 2)
+                            err_raw = str(status.get("error", "")).strip()
+                            err_brief = err_raw.splitlines()[0][:140] if err_raw else "Lỗi kết nối tạm thời"
+                            _render_llm_loading(
+                                badge=f"Chờ gửi lại ({next_attempt}/{max_retries})",
+                                message=f"Đang chờ {wait_s}s trước khi gửi lại request (Lần {next_attempt}/{max_retries})...",
+                                detail=f"Lần {attempt} gặp sự cố: {err_brief}",
+                                tone="warning",
+                            )
 
-                try:
-                    from src.llm_experiments.run_llm_eval import LLMClient
-
-                    client = LLMClient(provider=provider, model=model_name, api_key=api_key)
-                    prompt = build_ner_prompt(text_to_eval, dataset="phoner", shot_type=shot_type)
-
-                    t0 = time.perf_counter()
-                    raw_out = client.generate(prompt, on_status=_on_llm_status)
-                    lat3 = (time.perf_counter() - t0) * 1000.0
-
-                    raw_tokens = tokenize_for_ner(text_to_eval)
-                    tags3, _ = parse_llm_response_to_bio(raw_tokens, raw_out)
-
-                    card3_html = render_model_card(
-                        title=llm_title,
-                        subtitle=llm_subtitle,
-                        title_color="var(--ner-title-llm)",
-                        latency_ms=lat3,
-                        tokens=raw_tokens,
-                        tags=tags3,
+                    _render_llm_loading(
+                        badge="Đang gửi request",
+                        message=f"Đang gửi request tới {model_name}...",
+                        detail=f"Chiến lược {llm_strategy_name} • Đang chuẩn bị và chờ phản hồi từ máy chủ API...",
+                        tone="info",
                     )
-                except Exception as e:
-                    card3_html = render_model_card(
-                        title=llm_title,
-                        subtitle=llm_subtitle,
-                        title_color="var(--ner-title-llm)",
-                        error_message=f"Lỗi gọi API ({model_name}): {e}",
-                    )
-            st.session_state["llm_card_result"] = card3_html
-        else:
-            card3_html = st.session_state["llm_card_result"]
 
-        card3_placeholder.markdown(card3_html, unsafe_allow_html=True)
+                    try:
+                        from src.llm_experiments.run_llm_eval import LLMClient
+
+                        client = LLMClient(provider=provider, model=model_name, api_key=api_key)
+                        prompt = build_ner_prompt(text_to_eval, dataset="phoner", shot_type=shot_type)
+
+                        t0 = time.perf_counter()
+                        raw_out = client.generate(prompt, on_status=_on_llm_status)
+                        lat3 = (time.perf_counter() - t0) * 1000.0
+
+                        raw_tokens = tokenize_for_ner(text_to_eval)
+                        tags3, _ = parse_llm_response_to_bio(raw_tokens, raw_out)
+
+                        card3_html = render_model_card(
+                            title=llm_title,
+                            subtitle=llm_subtitle,
+                            title_color="var(--ner-title-llm)",
+                            latency_ms=lat3,
+                            tokens=raw_tokens,
+                            tags=tags3,
+                        )
+                    except Exception as e:
+                        card3_html = render_model_card(
+                            title=llm_title,
+                            subtitle=llm_subtitle,
+                            title_color="var(--ner-title-llm)",
+                            error_message=f"Lỗi gọi API ({model_name}): {e}",
+                        )
+                st.session_state["llm_card_result"] = card3_html
+            else:
+                card3_html = st.session_state["llm_card_result"]
+
+            card3_placeholder.markdown(card3_html, unsafe_allow_html=True)
 
 # ----------------------------------------------------
 # BẢNG CHÚ THÍCH NHÃN THỰC THỂ (ĐẨY XUỐNG DƯỚI PHẦN BODY)
