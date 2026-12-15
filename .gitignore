@@ -247,3 +247,6 @@ wandb/
 runs/
 *.log
 docs/report/Báo_cáo_Dự_án_nhóm_Học_sâu.pdf
+
+# 3D WebGL BiLSTM-CRF Visualizer (standalone Vite app)
+web/
