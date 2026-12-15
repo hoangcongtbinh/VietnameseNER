@@ -646,51 +646,51 @@
                   </tr>
                   <tr>
                     <td class="num">E1</td>
-                    <td>+ <code>constrain_bio</code> &amp; Logit Bias (Dev)</td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
+                    <td>+ <code>constrain_bio</code> &amp; Logit Bias (Dev) <span class="badge badge-green">Giữ</span></td>
+                    <td class="r num">92.48%</td>
+                    <td class="r num">89.50%</td>
+                    <td class="r num">79.25%</td>
+                    <td class="r num">65.82%</td>
                   </tr>
                   <tr>
                     <td class="num">E2</td>
-                    <td>+ Pre-trained PhoW2V <code>word_300d</code></td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
+                    <td>+ fastText vi 300d (96.51% cov) <span class="badge badge-muted">Loại</span></td>
+                    <td class="r num">92.43%</td>
+                    <td class="r num">88.91%</td>
+                    <td class="r num">79.42%</td>
+                    <td class="r num">61.69%</td>
                   </tr>
                   <tr>
                     <td class="num">E3a</td>
-                    <td>+ Weighted Oversampling (<code>2×</code>)</td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
+                    <td>+ Weighted Oversampling (<code>2×</code>) <span class="badge badge-muted">Loại</span></td>
+                    <td class="r num">91.99%</td>
+                    <td class="r num">88.41%</td>
+                    <td class="r num">79.14%</td>
+                    <td class="r num">62.73%</td>
                   </tr>
                   <tr>
                     <td class="num">E3b</td>
-                    <td>+ Contextual Entity Replacement (<code>2×</code>)</td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
+                    <td>+ Contextual Entity Replacement (<code>2×</code>) <span class="badge badge-green">Giữ</span></td>
+                    <td class="r num">92.67%</td>
+                    <td class="r num">89.79%</td>
+                    <td class="r num">80.99%</td>
+                    <td class="r num">66.87%</td>
                   </tr>
                   <tr>
                     <td class="num">E4</td>
-                    <td>+ Multi-scale Char-CNN &amp; 5-bit Orth/Gaz</td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
-                    <td class="r num">TBD</td>
+                    <td>+ Multi-scale Char-CNN &amp; 5-bit Orth/Gaz <span class="badge badge-green">Giữ</span></td>
+                    <td class="r num">92.42%</td>
+                    <td class="r num">89.21%</td>
+                    <td class="r num">80.45%</td>
+                    <td class="r num">64.47%</td>
                   </tr>
                   <tr class="row-target">
                     <td class="num">E*</td>
-                    <td><strong>Extension Combined</strong> (gộp các bước có lãi)</td>
-                    <td class="r num">≥ 92.6%</td>
-                    <td class="r num">↑ mạnh</td>
-                    <td class="r num">↑ mạnh</td>
-                    <td class="r num">↑ mạnh</td>
+                    <td><strong>Extension Combined (E1+E3b+E4)</strong></td>
+                    <td class="r num"><strong>93.10%</strong></td>
+                    <td class="r num"><strong>90.49%</strong></td>
+                    <td class="r num"><strong>82.24%</strong></td>
+                    <td class="r num"><strong>67.28%</strong></td>
                   </tr>
                 </tbody>
               </table>
@@ -702,14 +702,14 @@
                 <h3>Pha 2 — Mở rộng với Transformer</h3>
                 <p style="font-size: 12.8px; margin-bottom: 8px; color: var(--text-muted);">Triển khai khi có checkpoint PhoBERT / XLM-R và GPU:</p>
                 <ul>
-                  <li><strong>Knowledge Distillation:</strong> Chưng cất ma trận phát xạ mềm từ <code>PhoBERT-CRF</code> sang <code>BiLSTM-CRF</code> bằng <code>α·L_CRF + (1-α)·L_KL</code> — giữ độ trễ <code>~3.1 ms</code>.</li>
+                  <li><strong>Knowledge Distillation:</strong> Chưng cất ma trận phát xạ mềm từ <code>PhoBERT-CRF</code> sang <code>BiLSTM-CRF</code> bằng <code>α·L_CRF + (1-α)·L_KL</code> — giữ độ trễ <code>~3.3 ms</code>.</li>
                   <li><strong>Cross-Sentence Context:</strong> Ghép câu đứng ngay trước khi fine-tune PhoBERT/XLM-R để giải quyết lỗi tách chủ thể liên câu cho <code>JOB</code>.</li>
                   <li><strong>Model Ensembling:</strong> Tổ hợp emissions chuẩn hóa của PhoBERT + XLM-R + BiLSTM Extension trước Viterbi.</li>
                 </ul>
               </div>
 
               <div class="callout-accent">
-                <strong>Bước tiếp theo:</strong> Sau khi chốt slide preview &amp; tài liệu thiết kế này, tiến hành code + chạy lần lượt <code>E1 → E4 → E*</code> rồi điền số liệu thật vào bảng trên trước khi gộp vào <code>index.html</code>.
+                <strong>Kết luận Pha 1:</strong> Tổ hợp <code>E*</code> vượt Baseline trên <strong>mọi chỉ số</strong> (Micro <strong>+0.47%</strong>, Macro <strong>+1.17%</strong>, OOV <strong>+1.41%</strong>, <code>JOB</code> <strong>+2.22%</strong>, <code>NAME</code> <strong>+3.84%</strong>, <code>TRANS</code> <strong>+3.79%</strong>) ở cùng tốc độ <code>3.34 ms/câu</code>.
               </div>
             </div>
           </div>

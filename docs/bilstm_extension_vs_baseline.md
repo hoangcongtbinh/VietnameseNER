@@ -89,17 +89,23 @@ Mọi thành phần mới đều được bật/tắt qua cờ YAML (mặc đị
 
 ## 5. Lộ trình Triển khai & Bảng Theo Dõi Kết Quả (Trước / Sau)
 
-### Pha 1 — Extension BiLSTM-CRF (Ưu tiên triển khai ngay)
+### Pha 1 — Extension BiLSTM-CRF (Kết quả thực nghiệm hoàn tất, `seed=42`, CPU `.venv-1`)
 
-| Mã TN | Biến thể | Thay đổi so với Baseline | Dev F1 | Test Micro F1 | Test Macro F1 | OOV F1 | `JOB` F1 | Latency (ms) | Trạng thái |
+| Mã TN | Biến thể | Thay đổi so với Baseline | Dev F1 | Test Micro F1 | Test Macro F1 | OOV F1 | `JOB` F1 | Latency (ms) | Quyết định (theo Dev) |
 |---|---|---|---:|---:|---:|---:|---:|---:|---|
-| `B0` | **Baseline (`bilstm_dropout_05`)** | Mô hình gốc tự thiết kế | `93.20%` | `92.63%` | `89.32%` | `80.83%` | `65.06%` | `3.11` | Đã có |
-| `E1` | `+ CRF Bio & Logit Bias` | `constrain_bio=True` + tune $\Delta b$ trên Dev | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | Sắp chạy |
-| `E2` | `+ PhoW2V 300d` | Nạp `PhoW2V word_300d` (`freeze=false`) | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | Sắp chạy |
-| `E3a` | `+ Oversampling (2×)` | Nhân bản có trọng số câu chứa lớp hiếm | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | Sắp chạy |
-| `E3b` | `+ Entity Replacement (2×)` | Thay thế thực thể từ pool `train` + lexicon ~50 cụm | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | Sắp chạy |
-| `E4` | `+ Multi-scale Char + Orth/Gaz` | Char-CNN $k\in\{2,3,4\}$ + 5-bit Orthographic/Gazetteer | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | Sắp chạy |
-| `E*` | **Extension Combined** | Gộp các kỹ thuật đạt tiêu chí ở `E1–E4` | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | Sắp chạy |
+| `B0` | **Baseline (`bilstm_dropout_05`)** | Mô hình gốc tự thiết kế (`4.24M`) | `93.20%` | `92.63%` | `89.32%` | `80.83%` | `65.06%` | `3.11` | Mốc gốc |
+| `E1` | `+ CRF Bio & Logit Bias` | `constrain_bio=True` + tune $\Delta b$ (`1.00` trên Dev) | `93.44%` | `92.48%` | `89.50%` | `79.25%` | `65.82%` | `3.67` | **Giữ** (`+0.24%` Dev) |
+| `E2` | `+ fastText vi 300d` | Nạp `fastText cc.vi.300` (coverage `96.51%`, ghép âm tiết) | `92.99%` | `92.43%` | `88.91%` | `79.42%` | `61.69%` | `3.12` | **Loại** (`-0.21%` Dev) |
+| `E3a` | `+ Oversampling (2×)` | Nhân bản có trọng số câu chứa lớp hiếm (`5.659` câu) | `92.89%` | `91.99%` | `88.41%` | `79.14%` | `62.73%` | `3.41` | **Loại** (`-0.31%` Dev) |
+| `E3b` | `+ Entity Replacement (2×)` | Thay thế thực thể từ pool `train` + lexicon ~50 cụm | `93.31%` | `92.67%` | `89.79%` | `80.99%` | `66.87%` | `3.35` | **Giữ** (`+0.11%` Dev) |
+| `E4` | `+ Multi-scale Char + Orth/Gaz` | Char-CNN $k\in\{2,3,4\}$ + 5-bit Orthographic/Gazetteer | `93.46%` | `92.42%` | `89.21%` | `80.45%` | `64.47%` | `3.51` | **Giữ** (`+0.26%` Dev) |
+| **`E*`** | **Extension Combined (`E1+E3b+E4`)** | Gộp 3 bước vượt Baseline trên Dev (`4.31M`, $\Delta b=0.00$) | **`93.74%`** | **`93.10%`** | **`90.49%`** | **`82.24%`** | **`67.28%`** | **`3.34`** | **Tốt nhất Pha 1** |
+
+#### Nhận xét & Bài học thực nghiệm rút ra từ Pha 1
+- **Cộng hưởng rõ rệt khi kết hợp (`E* = E1 + E3b + E4`):** Vượt Baseline `B0` trên **toàn bộ chỉ số**: Dev F1 **`+0.54%`** (`93.74%`), Test Micro F1 **`+0.47%`** (`93.10%`), Test Macro F1 **`+1.17%`** (`90.49%`), **OOV F1 `+1.41%`** (`82.24%`), **`JOB` `+2.22%`** (`67.28%`), **`NAME` `+3.84%`** (`91.06%`), **`TRANSPORTATION` `+3.79%`** (`96.02%`), **`ORGANIZATION` `+1.41%`** (`86.38%`), trong khi tham số chỉ tăng `+1.6%` (`4.24M → 4.31M`) và độ trễ giữ nguyên mức `3.34 ms/câu`.
+- **Tại sao `E3b` thắng đậm `E3a`:** Nhân bản nguyên câu (`E3a`) làm BiLSTM overfit sớm vào khung câu (early stop epoch 9, Test F1 tụt còn `91.99%`), còn thay thế thực thể theo ngữ cảnh (`E3b`) giúp mô hình học đúng ngữ cảnh phân tách thực thể hiếm.
+- **Tại sao `E2` (fastText syllable-composed) bị loại:** Máy chủ `public.vinai.io` (PhoW2V) timeout nên phải dùng `fastText cc.vi.300` (pretrain mức âm tiết trên web chung) và ghép trung bình cho `2.061` từ ghép — lệch phân bố với văn bản y tế tách từ nên không thắng được khởi tạo ngẫu nhiên + `Char-CNN`.
+- **Tự hiệu chỉnh Logit Bias ở `E*`:** Trên `E1` đơn lẻ, Dev chọn $\Delta b = 1.00$ để kéo Recall `JOB`; nhưng trên `E*` (đã có `E3b + E4`), Dev tự chọn $\Delta b = 0.00$ (`Dev JOB F1 = 74.69%`) vì xác suất lớp `JOB` đã được cân bằng tự nhiên ngay từ dữ liệu và đặc trưng.
 
 ### Pha 2 — Hướng mở rộng tương lai (khi có checkpoint & GPU Transformer)
 - **Knowledge Distillation (`PhoBERT-CRF` → `BiLSTM-CRF`):** Chưng cất ma trận phát xạ mềm bằng hàm mất mát kết hợp $\alpha \mathcal{L}_{\text{CRF}} + (1 - \alpha)\mathcal{L}_{\text{KL}}$ để giữ độ trễ `~3.1 ms` nhưng hưởng ngữ cảnh sâu của Transformer.

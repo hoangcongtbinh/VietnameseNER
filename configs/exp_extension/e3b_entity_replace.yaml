@@ -1,0 +1,39 @@
+data:
+  train: data/processed/word/train.conll
+  dev: data/processed/word/dev.conll
+  test: data/processed/word/test.conll
+  level: word
+  lower_words: true
+  max_word_len: 40
+  augmentation: entity_replacement
+  aug_factor: 2
+  aug_tags: [JOB, TRANSPORTATION, NAME]
+
+embedding:
+  path: null
+  binary: false
+  dim: 300
+  freeze: false
+
+model:
+  use_char: true
+  char_dim: 30
+  char_filters: 50
+  char_encoder_type: cnn
+  char_dropout: 0.5
+  hidden: 256
+  num_layers: 2
+  dropout: 0.5
+  word_dropout: 0.05
+  use_crf: true
+  constrain_bio: false
+
+train:
+  epochs: 50
+  batch_size: 32
+  lr: 0.001
+  clip: 5.0
+  patience: 7
+  seed: 42
+  use_wandb: false
+  out_dir: checkpoints/ext_e3b_entity_replace

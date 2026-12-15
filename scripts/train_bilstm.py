@@ -15,6 +15,11 @@ import yaml
 from tqdm import tqdm
 
 from scripts.analyze_oov import compute_oov_metrics, parse_prediction_file
+from src.data_loader.augmentation import (
+    ORTH_FEAT_DIM,
+    augment_contextual_entity_replacement,
+    oversample_rare_sentences,
+)
 from src.data_loader.conll_dataset import (
     NERDataset,
     build_vocabs,
@@ -50,7 +55,7 @@ def set_seed(s: int) -> None:
 
 
 @torch.no_grad()
-def evaluate(model, loader, id_to_tag, device):
+def evaluate(model, loader, id_to_tag, device, logit_bias: Optional[torch.Tensor] = None):
     model.eval()
     y_true, y_pred = [], []
     n_sents = 0
@@ -61,7 +66,7 @@ def evaluate(model, loader, id_to_tag, device):
     for batch in loader:
         batch = {k: v.to(device) for k, v in batch.items()}
         tot_loss += float(model.loss(batch).item())
-        preds = model.predict(batch)
+        preds = model.predict(batch, logit_bias=logit_bias)
         n_sents += len(preds)
         for b, p in enumerate(preds):
             n = len(p)
@@ -73,6 +78,45 @@ def evaluate(model, loader, id_to_tag, device):
     metrics = compute_span_metrics(y_true, y_pred, digits=4)
     metrics["val_loss"] = float(tot_loss / max(1, len(loader)))
     return metrics, y_true, y_pred, avg_latency_ms
+
+
+def tune_job_logit_bias(
+    model,
+    dev_loader,
+    tag_to_id,
+    id_to_tag,
+    device,
+    grid=(0.0, 0.2, 0.4, 0.6, 0.8, 1.0),
+    max_micro_drop: float = 0.001,
+):
+    """Tìm hệ số cộng thêm delta_b cho B-JOB/I-JOB trên tập Dev (không làm tụt Micro F1 > max_micro_drop)."""
+    job_ids = [tag_to_id[t] for t in ("B-JOB", "I-JOB") if t in tag_to_id]
+    if not job_ids:
+        return None, 0.0, []
+    base_metrics, _, _, _ = evaluate(model, dev_loader, id_to_tag, device, logit_bias=None)
+    base_micro = float(base_metrics["f1"])
+    best_delta = 0.0
+    best_macro = float(base_metrics["macro_f1"])
+    best_bias: Optional[torch.Tensor] = None
+    search_log = []
+    for delta in grid:
+        bias = torch.zeros(len(tag_to_id), dtype=torch.float32, device=device)
+        for jid in job_ids:
+            bias[jid] = float(delta)
+        m, _, _, _ = evaluate(model, dev_loader, id_to_tag, device, logit_bias=bias if delta != 0.0 else None)
+        job_f1 = float(m["per_entity"].get("JOB", {}).get("f1", 0.0))
+        rec = {
+            "delta_b": float(delta),
+            "dev_f1": float(m["f1"]),
+            "dev_macro_f1": float(m["macro_f1"]),
+            "dev_job_f1": job_f1,
+        }
+        search_log.append(rec)
+        if m["f1"] >= base_micro - max_micro_drop and m["macro_f1"] > best_macro:
+            best_macro = float(m["macro_f1"])
+            best_delta = float(delta)
+            best_bias = bias if delta != 0.0 else None
+    return best_bias, best_delta, search_log
 
 
 def main(
@@ -116,6 +160,20 @@ def main(
     data_level = infer_data_level(d)
     d["level"] = data_level
     train, dev, test = (read_conll(d[k]) for k in ("train", "dev", "test"))
+    orig_train = list(train)
+    aug_mode = d.get("augmentation")
+    if aug_mode:
+        aug_factor = int(d.get("aug_factor", 2))
+        aug_tags = tuple(d.get("aug_tags", ["JOB", "TRANSPORTATION", "NAME"]))
+        if aug_mode == "oversample":
+            train = oversample_rare_sentences(train, rare_tags=aug_tags, factor=aug_factor, seed=cfg["train"]["seed"])
+        elif aug_mode == "entity_replacement":
+            train = augment_contextual_entity_replacement(
+                train, target_tags=aug_tags, factor=aug_factor, seed=cfg["train"]["seed"]
+            )
+        else:
+            raise ValueError(f"Unsupported data.augmentation: {aug_mode}")
+        print(f"Applied augmentation '{aug_mode}' (factor={aug_factor}): {len(orig_train)} -> {len(train)} train sents")
     print(f"Loaded datasets ({data_level}): train={len(train)}, dev={len(dev)}, test={len(test)} sentences")
 
     wv, cv, tag2id, id2tag = build_vocabs(train, lower_words=d["lower_words"])
@@ -125,22 +183,27 @@ def main(
     embedding_coverage: Optional[float] = None
     if e.get("path"):
         print(f"Loading pretrained embeddings from {e['path']}...")
-        kv = load_pretrained(e["path"], e.get("binary", False))
+        vocab_filter = {tok for tok in wv.stoi} | {tok.lower() for tok in wv.stoi}
+        kv = load_pretrained(e["path"], e.get("binary", False), filter_vocab=vocab_filter)
         emb, stats = build_embedding_matrix(wv, kv, e["dim"], seed=cfg["train"]["seed"])
         embedding_coverage = float(stats["coverage"])
         print(f"Embedding coverage: {stats['found']}/{stats['vocab']} ({embedding_coverage*100:.2f}%)")
     else:
         emb, _ = build_embedding_matrix(wv, None, e["dim"], seed=cfg["train"]["seed"])
 
+    m = cfg["model"]
+    use_orth_feats = bool(m.get("use_orth_feats", False))
+
     def make_dl(sents, shuffle):
-        ds = NERDataset(sents, wv, cv, tag2id, d["lower_words"], d["max_word_len"])
+        ds = NERDataset(
+            sents, wv, cv, tag2id, d["lower_words"], d["max_word_len"], use_orth_feats=use_orth_feats
+        )
         return make_loader(ds, cfg["train"]["batch_size"], shuffle)
 
     tr_loader = make_dl(train, True)
     dv_loader = make_dl(dev, False)
     te_loader = make_dl(test, False)
 
-    m = cfg["model"]
     model = BiLSTMCRF(
         vocab_size=len(wv),
         num_tags=len(tag2id),
@@ -150,9 +213,11 @@ def main(
         freeze_emb=e.get("freeze", False),
         char_dim=m.get("char_dim", 30),
         char_filters=m.get("char_filters", 50),
+        char_kernel_sizes=m.get("char_kernel_sizes"),
         use_char=m.get("use_char", True),
         char_encoder_type=m.get("char_encoder_type", "cnn"),
         char_dropout=m.get("char_dropout", 0.5),
+        orth_dim=ORTH_FEAT_DIM if use_orth_feats else 0,
         hidden=m.get("hidden", 256),
         num_layers=m.get("num_layers", 2),
         dropout=m.get("dropout", 0.33),
@@ -333,7 +398,25 @@ def main(
     print("--- Đánh giá trên tập Test bằng checkpoint tốt nhất ---")
     ckpt = torch.load(out / "best.pt", map_location=device, weights_only=True)
     model.load_state_dict(ckpt["model"])
-    test_metrics, y_true, y_pred, avg_latency_ms = evaluate(model, te_loader, id2tag, device)
+
+    decode_cfg = cfg.get("decode", {})
+    logit_bias = None
+    best_delta_b = 0.0
+    bias_search_log = []
+    if decode_cfg.get("tune_job_bias", False):
+        grid = decode_cfg.get("job_bias_grid", [0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
+        max_drop = float(decode_cfg.get("max_micro_drop", 0.001))
+        logit_bias, best_delta_b, bias_search_log = tune_job_logit_bias(
+            model, dv_loader, tag2id, id2tag, device, grid=grid, max_micro_drop=max_drop
+        )
+        print(f"Logit Bias Tuning (Dev): best delta_b={best_delta_b:.2f} | log={bias_search_log}")
+        if logit_bias is not None:
+            ckpt["logit_bias"] = logit_bias.detach().cpu().tolist()
+            torch.save(ckpt, out / "best.pt")
+
+    test_metrics, y_true, y_pred, avg_latency_ms = evaluate(
+        model, te_loader, id2tag, device, logit_bias=logit_bias
+    )
     print(
         f"Kết quả cuối: Best Dev F1 = {best_f1:.4f} | "
         f"Test P = {test_metrics['precision']:.4f} | "
@@ -354,7 +437,7 @@ def main(
     print(f"Đã lưu kết quả dự đoán test tại: {pred_path}")
 
     pred_sents = parse_prediction_file(pred_path)
-    train_vocab = {tok.lower() for toks, _ in train for tok in toks}
+    train_vocab = {tok.lower() for toks, _ in orig_train for tok in toks}
     oov_res = compute_oov_metrics(pred_sents, train_vocab, lower=True)
     in_vocab_f1 = float(oov_res["in_vocab"]["f1"])
     oov_f1 = float(oov_res["oov"]["f1"])
@@ -398,6 +481,8 @@ def main(
         "char_vocab_size": len(cv),
         "num_tags": len(tag2id),
         "embedding_coverage": embedding_coverage,
+        "job_logit_bias_delta": float(best_delta_b),
+        "job_logit_bias_search": bias_search_log,
         "hardware": hardware,
         "model_family": "bilstm-crf",
         "optimizer": "Adam",
