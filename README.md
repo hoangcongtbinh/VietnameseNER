@@ -4,7 +4,7 @@
 Triển khai và đối chiếu thực nghiệm ba trường phái tiếp cận cho bài toán Nhận dạng thực thể có tên (NER) tiếng Việt trên bộ dữ liệu **PhoNER_COVID19** (3.000 câu kiểm thử, 11.735 thực thể chuẩn, 10 loại nhãn):
 1. **Nhánh 1 — BiLSTM-CRF (tự cài đặt từ đầu):** Word Embedding + Char-CNN / Char-BiLSTM + BiLSTM 2 lớp + Linear-Chain CRF (Log-Sum-Exp Forward, Viterbi, ràng buộc BIO).
 2. **Nhánh 2 — Pretrained Transformers:** `PhoBERT` (`vinai/phobert-base-v2`, mức từ) và `XLM-RoBERTa` (`xlm-roberta-base`, mức âm tiết & từ) với cơ chế đồng bộ subword đầu tiên (`First-Subword Gather`), Linear / CRF head.
-3. **Nhánh 3 — LLM In-Context Learning:** Đánh giá `Gemini 3.5 Flash Lite` ở cả hai chế độ Zero-shot và Few-shot trên toàn bộ 3.000 câu kiểm thử, kèm phân tích lỗi span và Web Demo Streamlit.
+7. **Nhánh 3 — LLM In-Context Learning:** Đánh giá `Gemini 3.5 Flash Lite` ở ba chế độ (Zero-shot, Static Few-shot, và **Dynamic BM25 Few-shot + Clustered Batching + `responseSchema`**) trên toàn bộ 2.000 câu Dev và 3.000 câu Test, kèm phân tích lỗi span và Web Demo Streamlit.
 
 - **Weights & Biases (log huấn luyện 25 runs):** `hoangcongtbinh-uet/vietnamese-ner`
 
@@ -89,12 +89,13 @@ Hoặc chạy hàng loạt các kịch bản ablation / tuning trong `configs/ex
 python scripts/run_experiments.py --tag core ablation --use_wandb
 ```
 
-### Nhánh 3: Đánh giá LLM (Few-shot & Zero-shot trên 3.000 câu Test)
+### Nhánh 3: Đánh giá LLM (Zero-shot, Static Few-shot & Dynamic Few-shot trên 3.000 câu Test)
 ```bash
 python src/llm_experiments/run_llm_eval.py \
   --input_file data/processed/word/test.conll \
-  --output_file outputs/llm_predictions_gemini35_flash_lite_fewshot_full.txt \
-  --dataset phoner --shot_type few_shot --batch_size 10 --resume --use_wandb
+  --output_file outputs/llm_predictions_gemini35_flash_lite_fewshot_dynamic_cluster_batch10_full.txt \
+  --dataset phoner --shot_type few_shot --batch_size 10 \
+  --dynamic_few_shot --cluster_batches --num_examples 8 --use_schema --resume
 ```
 
 ### Tổng hợp bảng so sánh & vẽ biểu đồ báo cáo
@@ -118,5 +119,6 @@ streamlit run app/app.py
 | `xlmr_syllable_crf` | XLM-R (Syllable + CRF) | 95.93% | 95.51% | 93.96% | 95.79% | 91.94% | 11.33 |
 | `xlmr_syllable_linear` | XLM-R (Syllable + Linear) | 95.81% | 95.14% | 93.59% | 95.36% | 92.44% | 10.31 |
 | `bilstm_dropout_05` | BiLSTM-CRF (Word + CNN) | 93.20% | 92.63% | 89.32% | 94.13% | 80.83% | **3.11** |
-| `llm_fewshot_full` | Gemini 3.5 Few-shot (Word) | - | 89.55% | 86.05% | 89.81% | 87.56% | 415.65 |
-| `llm_zeroshot_full` | Gemini 3.5 Zero-shot (Word) | - | 88.91% | 86.05% | 89.17% | 86.90% | 803.51 |
+| `llm_dynamic_fewshot_full` | Gemini 3.5 Dynamic (BM25+Cluster+Schema) | 91.79% | **91.81%** | **88.90%** | 92.35% | **87.67%** | 606.83 |
+| `llm_fewshot_full` | Gemini 3.5 Static Few-shot (Word) | 88.87% | 89.55% | 86.05% | 89.81% | 87.56% | 415.65 |
+| `llm_zeroshot_full` | Gemini 3.5 Zero-shot (Word) | 87.61% | 88.91% | 86.05% | 89.17% | 86.90% | 803.51 |

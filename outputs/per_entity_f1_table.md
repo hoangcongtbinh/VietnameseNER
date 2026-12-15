@@ -8,6 +8,7 @@
 | llm_predictions_gemini35_flash_lite_200_fewshot_batch10 | word | 200 | 95.69% | 84.51% | 79.03% | 92.47% | 48.00% | 87.62% | 70.59% | 77.45% | 100.00% | 89.90% | 82.53% |
 | llm_predictions_gemini35_flash_lite_200_zeroshot | word | 200 | 96.03% | 89.19% | 89.09% | 87.50% | 53.33% | 82.44% | 67.67% | 76.70% | 100.00% | 93.69% | 83.56% |
 | llm_predictions_gemini35_flash_lite_200_zeroshot_batch10 | word | 200 | 94.90% | 84.51% | 85.96% | 69.88% | 57.14% | 87.61% | 74.38% | 77.83% | 100.00% | 96.35% | 82.86% |
+| llm_predictions_gemini35_flash_lite_fewshot_dynamic_cluster_batch10_full | word | 3000 | 97.38% | 89.97% | 91.82% | 89.75% | 64.20% | 91.55% | 81.58% | 86.47% | 98.96% | 97.28% | 88.90% |
 | llm_predictions_gemini35_flash_lite_fewshot_full | word | 3000 | 97.80% | 87.34% | 83.74% | 89.12% | 58.93% | 89.18% | 77.31% | 86.66% | 96.86% | 93.54% | 86.05% |
 | llm_predictions_gemini35_flash_lite_zeroshot_full | word | 3000 | 97.88% | 86.57% | 88.79% | 88.00% | 59.94% | 86.98% | 74.69% | 87.51% | 96.32% | 93.84% | 86.05% |
 | phobert_word_crf | word | 3000 | 98.33% | 95.79% | 98.54% | 97.19% | 80.58% | 95.87% | 91.05% | 89.37% | 99.23% | 98.97% | 94.49% |

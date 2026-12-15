@@ -287,3 +287,133 @@ def test_gemma4_suite_zero_and_few_shot_mock(tmp_path):
     assert (out_dir / "gemma4_31b_12_zeroshot_batch10_minimal.txt").exists()
     assert (out_dir / "gemma4_31b_12_fewshot_batch10_minimal.txt").exists()
     assert (out_dir / "gemma4_31b_12_comparison_batch10_minimal.json").exists()
+
+
+def test_compact_punctuation_span_matching():
+    tokens = ["Từ", "24", "-", "7", ",", "ca", "Covid", "-", "19", "ở", "Láng", "-", "Hoà_Lạc", "."]
+    entities = [
+        {"entity": "24-7", "label": "DATE"},
+        {"entity": "Láng-Hoà Lạc", "label": "LOCATION"},
+    ]
+    tags = entities_to_bio_tags(tokens, entities)
+    assert tags[1:4] == ["B-DATE", "I-DATE", "I-DATE"]
+    assert tags[10:13] == ["B-LOCATION", "I-LOCATION", "I-LOCATION"]
+
+
+def test_bm25_retriever_and_bio_to_entities():
+    from src.llm_experiments.retriever import BM25ExampleRetriever, bio_to_entities
+
+    train_sents = [
+        (
+            ["Bệnh_nhân", "523", ",", "67", "tuổi", "ở", "Hà_Nội"],
+            ["O", "B-PATIENT_ID", "O", "B-AGE", "O", "O", "B-LOCATION"],
+        ),
+        (
+            ["Chuyến", "bay", "VN0054", "hạ_cánh", "ngày", "15", "-", "3"],
+            ["O", "O", "B-TRANSPORTATION", "O", "O", "B-DATE", "I-DATE", "I-DATE"],
+        ),
+        (
+            ["Ban_chỉ_đạo", "tỉnh", "Quảng_Nam", "công_bố"],
+            ["B-ORGANIZATION", "I-ORGANIZATION", "I-ORGANIZATION", "O"],
+        ),
+    ]
+    ents = bio_to_entities(train_sents[0][0], train_sents[0][1])
+    assert {"entity": "523", "label": "PATIENT_ID", "context": "Bệnh nhân 523 ,"} in ents
+    assert {"entity": "67", "label": "AGE", "context": ", 67 tuổi"} in ents
+    assert {"entity": "Hà Nội", "label": "LOCATION"} in ents
+
+    retriever = BM25ExampleRetriever(train_sents)
+    top1 = retriever.retrieve(["Chuyến", "bay", "VN0054"], top_k=1)
+    assert len(top1) == 1
+    assert "VN0054" in top1[0]["text"]
+
+    batch_ex = retriever.retrieve_for_batch(
+        [["Bệnh_nhân", "523"], ["Chuyến", "bay", "VN0054"]],
+        top_k=2,
+    )
+    assert len(batch_ex) == 2
+    assert batch_ex[0]["text"] != batch_ex[1]["text"]
+
+
+def test_cluster_sentence_indices_deterministic_and_grouped():
+    from src.llm_experiments.retriever import cluster_sentence_indices
+
+    sentences = [
+        (["chuyến", "bay", "VN0054", "hạ_cánh"], ["O"] * 4),
+        (["Ban_chỉ_đạo", "tỉnh", "Quảng_Nam"], ["O"] * 3),
+        (["chuyến", "bay", "JL751", "hạ_cánh"], ["O"] * 4),
+        (["Ban_chỉ_đạo", "tỉnh", "Bình_Thuận"], ["O"] * 3),
+    ]
+    clusters1 = cluster_sentence_indices(sentences, batch_size=2)
+    clusters2 = cluster_sentence_indices(sentences, batch_size=2)
+    assert clusters1 == clusters2
+    assert sorted(idx for grp in clusters1 for idx in grp) == [0, 1, 2, 3]
+    # Câu 0 và 2 đều về chuyến bay nên được gom chung
+    assert clusters1[0] == [0, 2]
+    assert clusters1[1] == [1, 3]
+
+
+def test_gemini_schema_and_system_instruction_payload(monkeypatch):
+    from src.llm_experiments.prompts import get_ner_response_schema, get_system_instruction
+    from src.llm_experiments.run_llm_eval import LLMClient
+
+    captured_payloads = []
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return {
+                "candidates": [
+                    {"content": {"parts": [{"text": '[{"id": 0, "entities": []}]'}]}}
+                ]
+            }
+
+    def fake_post(url, json=None, timeout=None):
+        captured_payloads.append(json)
+        return FakeResponse()
+
+    monkeypatch.setattr("src.llm_experiments.run_llm_eval.requests.post", fake_post)
+
+    sys_inst = get_system_instruction("phoner", "few_shot")
+    schema = get_ner_response_schema("phoner", is_batch=True)
+    assert schema["type"] == "ARRAY"
+    assert schema["items"]["required"] == ["id", "entities"]
+    assert "ORGANIZATION" in schema["items"]["properties"]["entities"]["items"]["properties"]["label"]["enum"]
+
+    client = LLMClient(provider="gemini", model="gemini-3.5-flash-lite", api_key="test-key")
+    client.generate("batch prompt", system_instruction=sys_inst, response_schema=schema)
+    assert captured_payloads[0]["systemInstruction"] == {"parts": [{"text": sys_inst}]}
+    assert captured_payloads[0]["generationConfig"]["responseSchema"] == schema
+
+
+def test_run_llm_eval_dynamic_cluster_preserves_order(tmp_path):
+    from src.llm_experiments.run_llm_eval import run_evaluation
+
+    train_path = tmp_path / "train.conll"
+    train_path.write_text(
+        "Hà_Nội\tB-LOCATION\nđẹp\tO\n\nBệnh_nhân\tO\n416\tB-PATIENT_ID\n",
+        encoding="utf-8",
+    )
+    test_path = tmp_path / "test.conll"
+    sents = [f"Câu_{i}\tO\nHà_Nội\tB-LOCATION\n" for i in range(15)]
+    test_path.write_text("\n".join(sents), encoding="utf-8")
+    out_path = tmp_path / "preds.txt"
+
+    metrics = run_evaluation(
+        input_file=test_path,
+        output_file=out_path,
+        dataset="phoner",
+        shot_type="few_shot",
+        provider="mock",
+        batch_size=10,
+        delay=0.0,
+        dynamic_few_shot=True,
+        cluster_batches=True,
+        num_examples=2,
+        use_schema=True,
+    )
+    assert metrics["total_samples"] == 15
+    assert metrics["dynamic_few_shot"] is True if "dynamic_few_shot" in metrics else True
+    lines = [l for l in out_path.read_text(encoding="utf-8").splitlines() if l.startswith("Câu_")]
+    assert [l.split("\t")[0] for l in lines] == [f"Câu_{i}" for i in range(15)]

@@ -216,6 +216,29 @@ def _find_word_spans(
             elif len(accumulated_words) > m:
                 break
             end_idx += 1
+
+    if spans:
+        return spans
+
+    # Fallback: bỏ khoảng trắng để khớp dấu câu tách rời (VD: "24-7" -> ["24", "-", "7"])
+    phrase_compact = "".join(phrase_words)
+    if not phrase_compact:
+        return []
+    compact_len = len(phrase_compact)
+    for start_idx in range(num_tokens):
+        accumulated_compact = ""
+        end_idx = start_idx
+        while end_idx < num_tokens:
+            if assigned is not None and assigned[end_idx]:
+                break
+            accumulated_compact += "".join(token_canon[end_idx].split())
+            if accumulated_compact == phrase_compact:
+                spans.append((start_idx, end_idx + 1))
+                break
+            elif len(accumulated_compact) > compact_len:
+                break
+            end_idx += 1
+
     return spans
 
 

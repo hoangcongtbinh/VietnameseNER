@@ -29,17 +29,18 @@ def plot_overall_f1_oov() -> None:
         "XLM-R-Lin\n(Syllable)",
         "XLM-R-Lin\n(Word)",
         "BiLSTM-CRF\n(best)",
+        "LLM\nDynamic",
         "LLM\nFew-shot",
         "LLM\nZero-shot",
         "PhoBERT\nFrozen",
     ]
-    test_f1 = [95.93, 95.53, 95.51, 95.14, 94.82, 92.63, 89.55, 88.91, 86.37]
-    oov_f1 = [92.54, 92.50, 91.94, 92.44, 90.00, 80.83, 87.56, 86.90, 79.78]
+    test_f1 = [95.93, 95.53, 95.51, 95.14, 94.82, 92.63, 91.81, 89.55, 88.91, 86.37]
+    oov_f1 = [92.54, 92.50, 91.94, 92.44, 90.00, 80.83, 87.67, 87.56, 86.90, 79.78]
 
     x = np.arange(len(models))
     width = 0.36
 
-    fig, ax = plt.subplots(figsize=(11.2, 4.3))
+    fig, ax = plt.subplots(figsize=(12.2, 4.4))
     rects1 = ax.bar(
         x - width / 2,
         test_f1,
@@ -119,7 +120,7 @@ def plot_per_entity_f1() -> None:
     phobert_crf = [79.66, 90.70, 91.07, 95.94, 95.79, 97.62, 98.55, 98.94, 98.58, 98.71]
     xlmr_crf = [79.65, 89.28, 90.31, 95.09, 95.54, 96.58, 98.04, 98.86, 98.33, 97.93]
     bilstm_crf = [65.06, 84.18, 84.97, 87.22, 92.49, 95.27, 96.37, 98.04, 97.42, 92.23]
-    llm_fewshot = [58.93, 86.66, 77.31, 87.34, 89.18, 89.12, 83.74, 93.54, 97.80, 96.86]
+    llm_dynamic = [64.20, 86.47, 81.58, 89.97, 91.55, 89.75, 91.82, 97.28, 97.38, 98.96]
 
     y = np.arange(len(entities))
     h = 0.20
@@ -128,7 +129,7 @@ def plot_per_entity_f1() -> None:
     ax.barh(y + 1.5 * h, phobert_crf, h, label="PhoBERT-CRF (best)", color="#1f4e79")
     ax.barh(y + 0.5 * h, xlmr_crf, h, label="XLM-R-CRF (Syllable)", color="#4a90e2")
     ax.barh(y - 0.5 * h, bilstm_crf, h, label="BiLSTM-CRF (best)", color="#2e8b57")
-    ax.barh(y - 1.5 * h, llm_fewshot, h, label="LLM Few-shot", color="#d97706")
+    ax.barh(y - 1.5 * h, llm_dynamic, h, label="LLM Dynamic Few-shot", color="#d97706")
 
     ax.set_xlabel("F1 theo thực thể (%)", fontsize=10)
     ax.set_title(
@@ -164,19 +165,20 @@ def plot_span_errors() -> None:
         "PhoBERT-CRF\n(667 lỗi)",
         "XLM-R-CRF\n(747 lỗi)",
         "BiLSTM-CRF\n(1.244 lỗi)",
+        "LLM Dynamic\n(1.438 lỗi)",
         "LLM Few-shot\n(1.851 lỗi)",
         "LLM Zero-shot\n(1.947 lỗi)",
     ]
-    boundary = np.array([192, 211, 327, 423, 437])
-    type_err = np.array([78, 81, 111, 136, 154])
-    both_err = np.array([18, 17, 41, 56, 65])
-    fn_err = np.array([182, 204, 436, 550, 647])
-    fp_err = np.array([197, 234, 329, 686, 644])
+    boundary = np.array([192, 211, 327, 323, 423, 437])
+    type_err = np.array([78, 81, 111, 122, 136, 154])
+    both_err = np.array([18, 17, 41, 33, 56, 65])
+    fn_err = np.array([182, 204, 436, 512, 550, 647])
+    fp_err = np.array([197, 234, 329, 448, 686, 644])
 
     x = np.arange(len(models))
     w = 0.52
 
-    fig, ax = plt.subplots(figsize=(7.6, 4.2))
+    fig, ax = plt.subplots(figsize=(8.6, 4.3))
     ax.bar(x, fp_err, w, label="Đoán thừa (FP)", color="#b91c1c")
     ax.bar(x, fn_err, w, bottom=fp_err, label="Bỏ sót (FN)", color="#ef4444")
     ax.bar(x, boundary, w, bottom=fp_err + fn_err, label="Lệch biên", color="#f59e0b")
