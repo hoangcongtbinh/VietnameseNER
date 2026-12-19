@@ -59,55 +59,33 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Stage & Scaling */
+    /* Stage & Scaling (Fluid Viewport — Native Browser Zoom) */
     .stage {
       position: fixed;
       inset: 0;
-      display: flex;
       overflow: hidden;
       background-color: #FFFFFF;
     }
 
-    .stage.stage-zoomed {
-      overflow: auto;
-      cursor: grab;
-    }
-
-    .stage.stage-zoomed.stage-dragging {
-      cursor: grabbing;
-      user-select: none;
-    }
-
-    .deck-sizer {
-      position: relative;
-      margin: auto;
-      flex-shrink: 0;
-      width: var(--slide-w);
-      height: var(--slide-h);
-    }
-
     .deck-viewport {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: var(--slide-w);
-      height: var(--slide-h);
-      transform: scale(1);
-      transform-origin: 0 0;
+      position: relative;
+      width: 100%;
+      height: 100%;
     }
 
     /* Slide Base */
     .slide {
       position: absolute;
       inset: 0;
-      width: var(--slide-w);
-      height: var(--slide-h);
+      width: 100%;
+      height: 100%;
       background-color: #FFFFFF;
       border: none;
       display: none;
       flex-direction: column;
-      padding: 36px 52px 32px 52px;
-      overflow: hidden;
+      padding: 32px 48px 28px 48px;
+      overflow-y: auto;
+      overflow-x: hidden;
     }
 
     .slide.active {
@@ -119,9 +97,8 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      padding-bottom: 14px;
+      padding-bottom: 0;
       margin-bottom: 18px;
-      border-bottom: 2px solid var(--navy);
     }
 
     .slide-kicker {
@@ -1044,22 +1021,16 @@
         overflow: visible;
         background-color: #FFFFFF;
       }
-      .deck-sizer {
-        position: static;
-        margin: 0;
-        width: auto !important;
-        height: auto !important;
-      }
       .deck-viewport {
         position: static;
-        top: auto;
-        left: auto;
-        transform: none !important;
         width: auto;
         height: auto;
       }
       .slide {
         position: relative;
+        width: var(--slide-w);
+        height: var(--slide-h);
+        overflow: hidden;
         display: flex !important;
         border: none;
         page-break-after: always;
@@ -1071,8 +1042,7 @@
 <body>
 
 <div class="stage" id="stage">
-  <div class="deck-sizer" id="deckSizer">
-    <div class="deck-viewport" id="deckViewport">
+  <div class="deck-viewport" id="deckViewport">
 
     <!-- =================================================================
          SLIDE 1: TITLE
@@ -1081,7 +1051,7 @@
       <div>
         <span class="title-org">Trường Đại học Công nghệ - ĐHQGHN &nbsp;|&nbsp; Báo cáo đồ án môn Học sâu</span>
         <h1 class="title-main">Nhận dạng thực thể có tên tiếng Việt trên PhoNER_COVID19</h1>
-        <p class="title-sub">Nghiên cứu 3 trường phái từ Baseline &amp; Ablation đến Extension có kiểm soát:<br>BiLSTM-CRF tự cài đặt, Pretrained Transformer (PhoBERT &amp; XLM-R) và LLM (Gemini 3.5 Flash Lite)</p>
+        <p class="title-sub">Nghiên cứu 3 trường phái:<br>BiLSTM-CRF tự cài đặt, Pretrained Transformer (PhoBERT &amp; XLM-R) và LLM (Gemini 3.5 Flash Lite)</p>
 
         <div class="title-divider"></div>
       </div>
@@ -1090,11 +1060,11 @@
         <div class="author-grid">
           <div class="author-card">
             <div class="author-name">Nguyễn Minh Huy</div>
-            <div class="author-id">MSSV: 24022356 &nbsp;·&nbsp; Pipeline &amp; BiLSTM-CRF Extension</div>
+            <div class="author-id">MSSV: 24022356 &nbsp;·&nbsp; BiLSTM-CRF Extension</div>
           </div>
           <div class="author-card">
             <div class="author-name">Nguyễn Công Anh</div>
-            <div class="author-id">MSSV: 24022254 &nbsp;·&nbsp; TransformerNER &amp; Eval</div>
+            <div class="author-id">MSSV: 24022254 &nbsp;·&nbsp; TransformerNER </div>
           </div>
           <div class="author-card">
             <div class="author-name">Nguyễn Hoàng Công</div>
@@ -1102,24 +1072,6 @@
           </div>
         </div>
 
-        <div class="grid-4" style="margin-top: 22px;">
-          <div class="kpi-box">
-            <div class="kpi-value green">95.93%</div>
-            <div class="kpi-label">PhoBERT-CRF (Test F1 cao nhất)</div>
-          </div>
-          <div class="kpi-box">
-            <div class="kpi-value">93.10%</div>
-            <div class="kpi-label">BiLSTM-CRF Ext (3.34 ms/câu)</div>
-          </div>
-          <div class="kpi-box">
-            <div class="kpi-value accent">91.81%</div>
-            <div class="kpi-label">LLM Dynamic BM25 (+2.90% vs Zero)</div>
-          </div>
-          <div class="kpi-box">
-            <div class="kpi-value">3.000</div>
-            <div class="kpi-label">Câu Test · 11.735 thực thể gold</div>
-          </div>
-        </div>
       </div>
     </section>
 
@@ -1136,7 +1088,7 @@
 
       <div class="slide-body" style="gap: 14px;">
         <div class="card" style="padding: 13px 16px;">
-          <h3>Ví dụ đầu vào &amp; 10 loại thực thể (20 nhãn IOB2 thực tế)</h3>
+          <h3>Ví dụ</h3>
           <div class="annotated-sentence" style="padding: 10px 14px; font-size: 14px; line-height: 2.05;">
             Ngày <span class="ent ent-date">19/3 <small>DATE</small></span>, bệnh nhân <span class="ent ent-pid">110 <small>PATIENT_ID</small></span> (<span class="ent ent-gen">nữ <small>GENDER</small></span>, <span class="ent ent-job">du học sinh <small>JOB</small></span> tại <span class="ent ent-loc">Mỹ <small>LOCATION</small></span>) về <span class="ent ent-loc">Hà Nội <small>LOCATION</small></span> trên chuyến bay <span class="ent ent-trn">JL751 <small>TRANSPORTATION</small></span> ... điều trị tại <span class="ent ent-loc">Bệnh viện Bạch Mai <small>LOCATION</small></span>.
           </div>
@@ -1194,7 +1146,7 @@
         </table>
 
         <div class="callout">
-          <strong>Chuẩn hóa dữ liệu đầu vào:</strong> Đưa toàn bộ dấu thanh về <strong>Unicode NFC</strong>, chuyển <strong>IOB1 → IOB2</strong> lũy đẳng theo định dạng CoNLL 2 cột hỗ trợ song song cấp <code>word</code> và <code>syllable</code>. Phân vị độ dài câu <code>p95</code> là <strong>50.0</strong> (Train) và <strong>55.0</strong> (Test) → giới hạn 256 subword bao phủ <strong>&gt;99.9%</strong>.
+          <strong>Chuẩn hóa dữ liệu đầu vào:</strong> Đưa toàn bộ dấu thanh về <strong>Unicode NFC</strong>, chuyển <strong>IOB1 → IOB2</strong> lũy đẳng theo định dạng CoNLL 2 cột hỗ trợ song song cấp <code>word</code> và <code>syllable</code>.
         </div>
       </div>
 
@@ -1304,7 +1256,7 @@
         </div>
 
         <div class="callout-accent">
-          <strong>Câu hỏi nghiên cứu:</strong> Khi đối mặt với ranh giới từ, OOV và các lớp hiếm (<code>JOB</code>, <code>TRANSPORTATION</code>), mỗi trường phái (tự cài đặt, Pretrained Transformer, LLM) đạt giới hạn nào ở giai đoạn Baseline/Ablation và can thiệp Extension có kiểm soát cải thiện được bao nhiêu?
+          <strong>Câu hỏi nghiên cứu:</strong> Khi đối mặt với ranh giới từ, OOV và các lớp hiếm (<code>JOB</code>, <code>TRANSPORTATION</code>), mỗi trường phái (tự cài đặt, Pretrained Transformer, LLM) đạt giới hạn nào ở giai đoạn Baseline/Ablation và can thiệp Extension cải thiện được bao nhiêu?
         </div>
 
         <div class="card" style="padding: 13px 16px;">
@@ -1315,7 +1267,7 @@
               <li><strong>Phân tách In-Vocab vs. OOV:</strong> Một entity span thuộc nhóm OOV nếu chứa <strong>ít nhất 1 token chưa từng xuất hiện</strong> trong tập Train (mức <code>word</code>: 10.346 / 1.389; <code>syllable</code>: 10.872 / 863).</li>
             </ul>
             <ul>
-              <li><strong>Chống rò rỉ dữ liệu tuyệt đối:</strong> Xây dựng từ điển <strong>4.671 từ</strong> viết thường, ký tự và tập nhãn duy nhất từ tập Train.</li>
+              <li><strong>Chống rò rỉ dữ liệu:</strong> Xây dựng từ điển <strong>4.671 từ</strong> viết thường, ký tự và tập nhãn duy nhất từ tập Train.</li>
               <li><strong>Tách bạch tập chỉnh tham số:</strong> Mọi siêu tham số, ngưỡng logit bias hay lựa chọn cấu hình chỉ được quyết định trên <strong>Dev (2.000 câu)</strong>.</li>
             </ul>
           </div>
@@ -1377,7 +1329,7 @@
                 <td>Prompt chuẩn PhoNER + JSON; đối chiếu Zero-shot vs. Static Few-shot</td>
               </tr>
               <tr>
-                <td><strong>2. Extension có kiểm soát</strong></td>
+                <td><strong>2. Extension</strong></td>
                 <td><strong>E1–E3 → E*</strong>: BIO/Bias, Contextual Replacement, Multi-scale Char + Orth/Gaz</td>
                 <td>Giữ <code>PhoBERT-CRF</code> (<code>95.93%</code>) làm mốc trần để đo mức thu hẹp khoảng cách</td>
                 <td><strong>Dynamic BM25</strong> (8-shot) + Clustered Batching + <code>responseSchema</code></td>
@@ -1408,15 +1360,13 @@
         <div class="grid-2-wide-right" style="flex: 1;">
           <div class="fig-frame" onclick="openLightbox(this)" data-zoom="2">
             <img src="../report/figures/bilstm_baseline_reference.png" alt="Kiến trúc chi tiết Baseline BiLSTM-CRF (B0)">
-            <div class="fig-caption">Click để phóng to (200%+) · Kiến trúc Baseline B0 (350d/token · Char k=3 · BIO OFF)</div>
+            <div class="fig-caption">Kiến trúc Baseline B0 (350d/token · Char k=3 · BIO OFF)</div>
           </div>
 
           <div style="display: flex; flex-direction: column; gap: 14px; min-height: 0; justify-content: center;">
             <div class="card card-accent-top">
               <h3>Chi tiết cài đặt kỹ thuật cốt lõi</h3>
               <ul>
-                <li><strong>Chống rò rỉ bias tại vị trí đệm:</strong> Gán <code>-10<sup>9</sup></code> lên vị trí pad trước phép max-pooling của Char-CNN.</li>
-                <li><strong>Ổn định số học:</strong> Hàm phân hoạch <code>log Z(X)</code> tính bằng thuật toán Forward trong không gian <strong>Log-Sum-Exp</strong> có mặt nạ đệm.</li>
                 <li><strong>Ràng buộc chuyển tiếp IOB2:</strong> Tùy chọn <code>constrain_bio=True</code> phạt <code>-10<sup>4</sup></code> lên cặp bất hợp lệ như <code>O → I-LOC</code> (mặc định <code>false</code> ở Baseline <code>B0</code>, bật <code>true</code> ở Transformer &amp; Extension).</li>
                 <li>Hỗ trợ biến thể <strong>Char-BiLSTM</strong> để đối chứng ablation đặc trưng ký tự.</li>
               </ul>
@@ -1427,8 +1377,7 @@
               <ul>
                 <li><strong>Tổng tham số:</strong> <code>4.244.814</code> (~4.24M), nhẹ hơn PhoBERT <strong>31.7×</strong> và XLM-R <strong>65.4×</strong>.</li>
                 <li><strong>Huấn luyện:</strong> Adam <code>lr=1e-3</code>, batch size 32, gradient clipping 5.0, tối đa 50 epoch, early stopping patience 7.</li>
-                <li><strong>Độ tin cậy cài đặt:</strong> 23 unit tests (BiLSTM, CRF, data, embedding) kiểm tra mask, gradient, đối chiếu Forward &amp; Viterbi với vét cạn <code>K<sup>T</sup></code> đạt sai số <strong>&lt; 10<sup>-4</sup></strong>.</li>
-              </ul>
+               </ul>
             </div>
           </div>
         </div>
@@ -1737,32 +1686,32 @@
           </tbody>
         </table>
 
-        <div class="grid-2" style="flex: 1;">
+        <div class="grid-2">
           <div class="card card-accent-top" style="gap: 8px;">
             <h3>Độ sụt giảm từ In-Vocab sang OOV (Test F1)</h3>
             <div style="margin-top: 2px;">
-              <div class="bar-row" style="grid-template-columns: 150px 1fr 98px;">
+              <div class="bar-row" style="grid-template-columns: 150px 1fr 126px;">
                 <span><strong>PhoBERT-CRF</strong></span>
                 <div class="bar-track"><div class="bar-fill green" style="width: 92.54%;"></div></div>
-                <span class="num best-val">92.54% (-3.85)</span>
+                <span class="num best-val" style="white-space: nowrap; text-align: right;">92.54% (-3.85)</span>
               </div>
-              <div class="bar-row" style="grid-template-columns: 150px 1fr 98px;">
+              <div class="bar-row" style="grid-template-columns: 150px 1fr 126px;">
                 <span><strong>XLM-R-CRF</strong></span>
                 <div class="bar-track"><div class="bar-fill" style="width: 91.94%;"></div></div>
-                <span class="num">91.94% (-3.85)</span>
+                <span class="num" style="white-space: nowrap; text-align: right;">91.94% (-3.85)</span>
               </div>
-              <div class="bar-row" style="grid-template-columns: 150px 1fr 98px;">
+              <div class="bar-row" style="grid-template-columns: 150px 1fr 126px;">
                 <span><strong>LLM Static Few</strong></span>
                 <div class="bar-track"><div class="bar-fill accent" style="width: 87.56%;"></div></div>
-                <span class="num accent-val">87.56% (-2.25)</span>
+                <span class="num accent-val" style="white-space: nowrap; text-align: right;">87.56% (-2.25)</span>
               </div>
-              <div class="bar-row" style="grid-template-columns: 150px 1fr 98px;">
+              <div class="bar-row" style="grid-template-columns: 150px 1fr 126px;">
                 <span><strong>BiLSTM-CRF (B0)</strong></span>
                 <div class="bar-track"><div class="bar-fill red" style="width: 80.83%;"></div></div>
-                <span class="num warn-val">80.83% (-13.30)</span>
+                <span class="num warn-val" style="white-space: nowrap; text-align: right;">80.83% (-13.30)</span>
               </div>
             </div>
-            <p style="font-size: 12.5px; margin-top: auto;">BiLSTM chịu cú rơi OOV mạnh nhất (<strong>-13.30%</strong>) và lớp hiếm <code>JOB</code> chỉ đạt <strong>65.06%</strong>.</p>
+            <p style="font-size: 12.5px; margin-top: 4px;">BiLSTM chịu cú rơi OOV mạnh nhất (<strong>-13.30%</strong>) và lớp hiếm <code>JOB</code> chỉ đạt <strong>65.06%</strong>.</p>
           </div>
 
           <div class="card card-green-top" style="gap: 8px;">
@@ -1861,7 +1810,7 @@
             </table>
 
             <ul>
-              <li><strong>Char Encoder là sống còn:</strong> Cùng <code>dropout=0.33</code>, bỏ Char-CNN làm OOV tụt mạnh <strong>-8.70 điểm</strong> (80.03% → <strong>71.33%</strong>) so với <code>bilstm_word_baseline</code>.</li>
+              <li><strong>Char Encoder là quan trọng:</strong> Cùng <code>dropout=0.33</code>, bỏ Char-CNN làm OOV tụt mạnh <strong>-8.70 điểm</strong> (80.03% → <strong>71.33%</strong>) so với <code>bilstm_word_baseline</code>.</li>
               <li><strong>CRF giảm lỗi BIO:</strong> Bỏ CRF giảm Test F1 từ 92.20% xuống 91.63% (<code>-0.57</code> điểm).</li>
             </ul>
           </div>
@@ -1925,7 +1874,7 @@
       <div class="slide-header">
         <div>
           <div class="slide-kicker">10 · Cầu nối từ Baseline sang Extension</div>
-          <h2 class="slide-title-text">Chẩn đoán lỗi Baseline &amp; bài toán đặt ra cho phần Extension</h2>
+          <h2 class="slide-title-text">Nhận xét Baseline &amp; bài toán đặt ra cho phần Extension</h2>
         </div>
       </div>
 
@@ -1972,7 +1921,7 @@
           </tbody>
         </table>
 
-        <div class="grid-2" style="flex: 1;">
+        <div class="grid-2">
           <div class="card card-accent-top" style="gap: 8px;">
             <h3>Nhánh 1 · BiLSTM-CRF (<code>B0 → E*</code>)</h3>
             <ul>
@@ -2004,7 +1953,7 @@
       </div>
 
       <div class="slide-footer">
-        <span>Chuyển sang Giai đoạn 2: Extension có kiểm soát cho Nhánh 1 (BiLSTM-CRF) &amp; Nhánh 3 (LLM)</span>
+        <span>Chuyển sang Giai đoạn 2: Extension cho Nhánh 1 (BiLSTM-CRF) &amp; Nhánh 3 (LLM)</span>
         <span>Slide 11 / 17</span>
       </div>
     </section>
@@ -2024,12 +1973,12 @@
         <div class="grid-2" style="flex: 1;">
           <div class="fig-frame" onclick="openLightbox(this)" data-zoom="2">
             <img src="../report/figures/bilstm_baseline_reference.png" alt="Kiến trúc Baseline BiLSTM-CRF (B0)">
-            <div class="fig-caption">Click để phóng to (200%+) · Baseline B0 (350d/token · Char k=3 · BIO OFF)</div>
+            <div class="fig-caption">Baseline B0 (350d/token · Char k=3 · BIO OFF)</div>
           </div>
 
           <div class="fig-frame" onclick="openLightbox(this)" data-zoom="2">
             <img src="../report/figures/bilstm_components_reference.png" alt="Kiến trúc Stacked BiLSTM-CRF Extension (E*)">
-            <div class="fig-caption">Click để phóng to (200%+) · Extension E* (380d/token · Char k∈{2,3,4} + 5-bit Orth/Gaz · BIO ON)</div>
+            <div class="fig-caption">Extension E* (380d/token · Char k∈{2,3,4} + 5-bit Orth/Gaz · BIO ON)</div>
           </div>
         </div>
 
@@ -2051,7 +2000,7 @@
       <div class="slide-header">
         <div>
           <div class="slide-kicker">12 · Giai đoạn 2 — Extension Nhánh 1 (BiLSTM-CRF)</div>
-          <h2 class="slide-title-text">Can thiệp &amp; Ablation có kiểm soát (E1–E3 → E*)</h2>
+          <h2 class="slide-title-text">Ablation (E1–E3 → E*)</h2>
         </div>
       </div>
 
@@ -2225,11 +2174,11 @@
     <!-- =================================================================
          SLIDE 15: CROSS-PARADIGM SYNTHESIS (BEFORE -> AFTER)
          ================================================================= -->
-    <section class="slide" data-title="Tổng hợp đối chiếu 3 trường phái (Before → After)">
+    <section class="slide" data-title="Sự thay đổi của các trường phái">
       <div class="slide-header">
         <div>
           <div class="slide-kicker">14 · Tổng hợp đối chiếu</div>
-          <h2 class="slide-title-text">Tổng hợp 3 trường phái (Before → After)</h2>
+          <h2 class="slide-title-text">Sự thay đổi của các trường phái</h2>
         </div>
       </div>
 
@@ -2336,19 +2285,19 @@
       <div class="slide-header">
         <div>
           <div class="slide-kicker">15 · Phân tích lỗi sau Extension</div>
-          <h2 class="slide-title-text">Phân rã lỗi thực thể &amp; điểm yếu còn lại của từng nhánh</h2>
+          <h2 class="slide-title-text">Phân tích lỗi thực thể &amp; điểm yếu còn lại của từng nhánh</h2>
         </div>
       </div>
 
       <div class="slide-body">
         <div class="grid-2" style="grid-template-columns: 1.38fr 0.62fr; flex: 1;">
           <div class="fig-frame" style="padding: 8px 10px;" onclick="openLightbox(this)">
-            <img src="../report/figures/fig_llm_errors.png" alt="Phân rã lỗi thực thể của 6 mô hình trên 3.000 câu Test" style="width: 100%;">
-            <div class="fig-caption">Click để phóng to · Phân rã 5 nhóm lỗi trên 3.000 câu Test (11.735 gold spans)</div>
+            <img src="../report/figures/fig_llm_errors.png" alt="Phân tích lỗi thực thể của 6 mô hình trên 3.000 câu Test" style="width: 100%;">
+            <div class="fig-caption">Phân tích 5 nhóm lỗi trên 3.000 câu Test (11.735 gold spans)</div>
           </div>
 
           <div class="card" style="padding: 14px 15px;">
-            <h3>Chẩn đoán sau Extension</h3>
+            <h3>Nhận xét</h3>
             <ul style="margin-top: 4px; gap: 9px;">
               <li style="font-size: 13px;"><strong>LLM Dynamic (<code>1.438</code> lỗi):</strong> Giảm <strong>-22.3%</strong> lỗi so với Static (<code>1.851</code>); riêng <strong>đoán thừa (FP) giảm 34.7%</strong> (<code>686 → 448</code>) và <strong>lệch biên giảm 23.6%</strong> (<code>423 → 323</code>).</li>
               <li style="font-size: 13px;"><strong>BiLSTM-CRF (<code>B0</code> · <code>1.244</code> lỗi):</strong> Nặng nhất ở <strong>bỏ sót (436 FN)</strong> do từ OOV; bản <code>E*</code> kéo OOV tăng <code>+1.41%</code> và <code>JOB</code> tăng <code>+2.22%</code>.</li>
@@ -2403,7 +2352,7 @@
           <div class="card card-accent-top">
             <h3>Web Demo (Streamlit)</h3>
             <ul class="bullets" style="margin-top: 6px;">
-              <li>Chạy trực tiếp trên văn bản dài bằng <strong>Long-text Chunked Inference</strong>, so sánh song song 3 nhánh mô hình &amp; trực quan hóa thực thể theo màu.</li>
+              <li>Chạy trực tiếp trên văn bản dài bằng, so sánh song song 3 nhánh mô hình &amp; trực quan hóa thực thể theo màu.</li>
               <li>Khởi chạy: <code>streamlit run app/app.py</code></li>
             </ul>
           </div>
@@ -2416,7 +2365,6 @@
       </div>
     </section>
 
-    </div>
   </div>
 </div>
 
@@ -2425,9 +2373,6 @@
   <button type="button" id="btnPrev" title="Slide trước (←)">←</button>
   <span class="hud-counter" id="hudCounter">01 / 17</span>
   <button type="button" id="btnNext" title="Slide tiếp (→ / Space)">→</button>
-  <button type="button" id="btnZoomOut" title="Thu nhỏ slide (Ctrl -)">−</button>
-  <button type="button" id="btnZoomReset" title="Đặt lại 100% (Ctrl 0)">100%</button>
-  <button type="button" id="btnZoomIn" title="Phóng to slide (Ctrl +)">+</button>
   <button type="button" id="btnGrid" title="Xem tổng quan (G)">Lưới slide (G)</button>
   <button type="button" id="btnFull" title="Toàn màn hình (F)">Toàn màn hình (F)</button>
 </div>
@@ -2474,10 +2419,6 @@
     const total = slides.length;
     let current = 0;
 
-    const stage = document.getElementById('stage');
-    const deckSizer = document.getElementById('deckSizer');
-    const viewport = document.getElementById('deckViewport');
-    const btnZoomReset = document.getElementById('btnZoomReset');
     const hud = document.querySelector('.hud');
     const counter = document.getElementById('hudCounter');
     const progressFill = document.getElementById('progressFill');
@@ -2539,48 +2480,9 @@
     document.addEventListener('mousemove', showHudTemporarily, { passive: true });
     document.addEventListener('touchstart', showHudTemporarily, { passive: true });
 
-    let slideZoom = 1;
-    let isStageDragging = false;
-    let hasStageDragged = false;
-    let stageDragStartX = 0;
-    let stageDragStartY = 0;
-    let stageScrollStartX = 0;
-    let stageScrollStartY = 0;
-
-    function fitSlide(anchorClientX, anchorClientY) {
-      const prevRect = deckSizer.getBoundingClientRect();
-      const baseScale = Math.min(stage.clientWidth / 1280, stage.clientHeight / 720);
-      const effectiveScale = baseScale * slideZoom;
-      const targetW = Math.round(1280 * effectiveScale);
-      const targetH = Math.round(720 * effectiveScale);
-
-      deckSizer.style.width = targetW + 'px';
-      deckSizer.style.height = targetH + 'px';
-      viewport.style.transform = 'scale(' + effectiveScale + ')';
-
-      const zoomed = slideZoom > 1.01;
-      stage.classList.toggle('stage-zoomed', zoomed);
-      btnZoomReset.textContent = Math.round(slideZoom * 100) + '%';
-
-      if (zoomed && typeof anchorClientX === 'number' && typeof anchorClientY === 'number' && prevRect.width > 0 && prevRect.height > 0) {
-        const relX = (anchorClientX - prevRect.left) / prevRect.width;
-        const relY = (anchorClientY - prevRect.top) / prevRect.height;
-        const stageRect = stage.getBoundingClientRect();
-        const newRect = deckSizer.getBoundingClientRect();
-        const offsetX = newRect.left - stageRect.left + stage.scrollLeft;
-        const offsetY = newRect.top - stageRect.top + stage.scrollTop;
-        stage.scrollLeft = offsetX + relX * newRect.width - (anchorClientX - stageRect.left);
-        stage.scrollTop = offsetY + relY * newRect.height - (anchorClientY - stageRect.top);
-      } else if (!zoomed) {
-        stage.scrollLeft = 0;
-        stage.scrollTop = 0;
-      }
-    }
-
-    function setSlideZoom(nextZoom, anchorClientX, anchorClientY) {
-      slideZoom = Math.max(1, Math.min(3, Math.round(nextZoom * 100) / 100));
-      fitSlide(anchorClientX, anchorClientY);
-      showHudTemporarily();
+    function isActiveSlideScrollable() {
+      const activeSlide = slides[current];
+      return activeSlide ? (activeSlide.scrollHeight > activeSlide.clientHeight + 2) : false;
     }
 
     function pad(n) {
@@ -2595,8 +2497,7 @@
       if (pushHash !== false) {
         history.replaceState(null, '', '#slide-' + (current + 1));
       }
-      stage.scrollLeft = 0;
-      stage.scrollTop = 0;
+      if (slides[current]) slides[current].scrollTop = 0;
       renderOverviewHighlight();
     }
 
@@ -2771,51 +2672,9 @@
 
     document.getElementById('btnPrev').addEventListener('click', () => showSlide(current - 1));
     document.getElementById('btnNext').addEventListener('click', () => showSlide(current + 1));
-    document.getElementById('btnZoomOut').addEventListener('click', () => setSlideZoom(slideZoom - 0.15));
-    document.getElementById('btnZoomReset').addEventListener('click', () => setSlideZoom(1));
-    document.getElementById('btnZoomIn').addEventListener('click', () => setSlideZoom(slideZoom + 0.15));
     document.getElementById('btnGrid').addEventListener('click', () => toggleOverview());
     document.getElementById('btnCloseOverview').addEventListener('click', () => toggleOverview(false));
     document.getElementById('btnFull').addEventListener('click', toggleFullscreen);
-
-    stage.addEventListener('mousedown', (e) => {
-      if (slideZoom <= 1.01 || e.button !== 0) return;
-      if (e.target.closest('button, a')) return;
-      isStageDragging = true;
-      hasStageDragged = false;
-      stageDragStartX = e.clientX;
-      stageDragStartY = e.clientY;
-      stageScrollStartX = stage.scrollLeft;
-      stageScrollStartY = stage.scrollTop;
-      stage.classList.add('stage-dragging');
-    });
-
-    window.addEventListener('mousemove', (e) => {
-      if (!isStageDragging) return;
-      const dx = e.clientX - stageDragStartX;
-      const dy = e.clientY - stageDragStartY;
-      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
-        hasStageDragged = true;
-      }
-      if (hasStageDragged) {
-        stage.scrollLeft = stageScrollStartX - dx;
-        stage.scrollTop = stageScrollStartY - dy;
-      }
-    });
-
-    window.addEventListener('mouseup', () => {
-      if (!isStageDragging) return;
-      isStageDragging = false;
-      stage.classList.remove('stage-dragging');
-    });
-
-    stage.addEventListener('click', (e) => {
-      if (hasStageDragged) {
-        e.preventDefault();
-        e.stopPropagation();
-        hasStageDragged = false;
-      }
-    }, true);
 
     progressTrack.addEventListener('click', (e) => {
       const rect = progressTrack.getBoundingClientRect();
@@ -2836,28 +2695,6 @@
       }
       if (overviewModal.classList.contains('open')) {
         if (e.key === 'Escape' || e.key.toLowerCase() === 'g') toggleOverview(false);
-        return;
-      }
-      if (e.ctrlKey || e.metaKey) {
-        if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') {
-          e.preventDefault();
-          setSlideZoom(slideZoom + 0.15);
-          return;
-        }
-        if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract') {
-          e.preventDefault();
-          setSlideZoom(slideZoom - 0.15);
-          return;
-        }
-        if (e.key === '0' || e.code === 'Numpad0') {
-          e.preventDefault();
-          setSlideZoom(1);
-          return;
-        }
-      }
-      if (e.key === 'Escape' && slideZoom > 1.01) {
-        e.preventDefault();
-        setSlideZoom(1);
         return;
       }
       switch (e.key) {
@@ -2899,16 +2736,7 @@
 
     let lastWheelTime = 0;
     window.addEventListener('wheel', (e) => {
-      if (lightbox.classList.contains('open') || overviewModal.classList.contains('open')) {
-        return;
-      }
-      if (e.ctrlKey) {
-        e.preventDefault();
-        const factor = e.deltaY < 0 ? 1.15 : (1 / 1.15);
-        setSlideZoom(slideZoom * factor, e.clientX, e.clientY);
-        return;
-      }
-      if (slideZoom > 1.01) {
+      if (e.ctrlKey || lightbox.classList.contains('open') || overviewModal.classList.contains('open') || isActiveSlideScrollable()) {
         return;
       }
       if (Math.abs(e.deltaY) < 15) return;
@@ -2924,7 +2752,6 @@
     }, { passive: false });
 
     window.addEventListener('resize', () => {
-      fitSlide();
       if (lightbox.classList.contains('open')) {
         applyLightboxZoom(lbZoom);
       }
@@ -2935,7 +2762,6 @@
     const startIdx = match ? (parseInt(match[1], 10) - 1) : 0;
 
     buildOverview();
-    fitSlide();
     showSlide(startIdx, false);
     scheduleHudHide();
   })();

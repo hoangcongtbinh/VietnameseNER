@@ -12,42 +12,24 @@ if str(ROOT_DIR) not in sys.path:
 
 from src.llm_experiments.run_llm_eval import run_evaluation
 
+FLASH_LITE_MODEL_ID = "gemini-3.5-flash-lite"
 SHOT_SHORT_NAMES = {
     "zero_shot": "zeroshot",
     "few_shot": "fewshot",
 }
 
 
-def build_output_path(
-    output_dir: Path,
-    shot_type: str,
-    max_samples: Optional[int],
-    batch_size: int,
-    thinking_level: Optional[str],
-    model: str,
-) -> Path:
-    """Tạo đường dẫn file output nhất quán theo cấu hình thực nghiệm Gemma 4."""
-    model_slug = model.replace("/", "_").replace("-", "_").replace(".", "")
-    if "gemma_4_31b" in model_slug:
-        model_slug = "gemma4_31b"
-    sample_tag = str(max_samples) if (max_samples and max_samples > 0) else "full"
-    shot_tag = SHOT_SHORT_NAMES.get(shot_type, shot_type)
-    thinking_tag = thinking_level.lower() if (thinking_level and thinking_level.lower() != "none") else "default"
-    filename = f"{model_slug}_{sample_tag}_{shot_tag}_batch{batch_size}_{thinking_tag}.txt"
-    return output_dir / filename
-
-
-def run_gemma4_suite(
+def run_flash_lite_suite(
     input_file: str | Path = "data/processed/word/test.conll",
     output_dir: str | Path = "outputs",
     dataset: str = "phoner",
-    model: str = "gemma-4-31b-it",
+    model: str = FLASH_LITE_MODEL_ID,
     provider: str = "gemini",
     api_key: Optional[str] = None,
     strategies: Optional[List[str]] = None,
     batch_size: int = 10,
     max_samples: Optional[int] = 100,
-    thinking_level: Optional[str] = "MINIMAL",
+    thinking_level: Optional[str] = None,
     delay: float = 2.0,
     timeout: int = 120,
     resume: bool = False,
@@ -56,7 +38,7 @@ def run_gemma4_suite(
     wandb_entity: Optional[str] = None,
 ) -> Dict[str, Dict[str, Any]]:
     """
-    Chạy đánh giá Gemma 4 31B theo batch cho các chiến lược zero_shot / few_shot
+    Chạy đánh giá Gemini 3.5 Flash-Lite theo lô cho zero-shot và few-shot
     và lưu bảng so sánh kết quả.
     """
     if strategies is None:
@@ -65,17 +47,20 @@ def run_gemma4_suite(
     resolved_samples: Optional[int] = None if (max_samples is None or max_samples <= 0) else int(max_samples)
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    model_slug = model.replace("/", "_").replace("-", "_").replace(".", "")
+    if model == FLASH_LITE_MODEL_ID:
+        model_slug = "gemini35_flash_lite"
+    sample_tag = str(resolved_samples) if resolved_samples else "full"
+    thinking_tag = (thinking_level or "none").lower()
+    if thinking_tag == "none":
+        thinking_tag = "default"
+    file_prefix = f"{model_slug}_{sample_tag}"
+    file_suffix = f"batch{batch_size}_{thinking_tag}"
 
     results: Dict[str, Dict[str, Any]] = {}
     for shot_type in strategies:
-        out_path = build_output_path(
-            output_dir=out_dir,
-            shot_type=shot_type,
-            max_samples=resolved_samples,
-            batch_size=batch_size,
-            thinking_level=thinking_level,
-            model=model,
-        )
+        shot_tag = SHOT_SHORT_NAMES.get(shot_type, shot_type)
+        out_path = out_dir / f"{file_prefix}_{shot_tag}_{file_suffix}.txt"
         metrics = run_evaluation(
             input_file=input_file,
             output_file=out_path,
@@ -121,9 +106,7 @@ def run_gemma4_suite(
         )
     print("=" * 78)
 
-    sample_tag = str(resolved_samples) if resolved_samples else "full"
-    thinking_tag = thinking_level.lower() if (thinking_level and thinking_level.lower() != "none") else "default"
-    summary_path = out_dir / f"gemma4_31b_{sample_tag}_comparison_batch{batch_size}_{thinking_tag}.json"
+    summary_path = out_dir / f"{file_prefix}_comparison_{file_suffix}.json"
     with open(summary_path, "w", encoding="utf-8") as f:
         json.dump(
             {
@@ -145,7 +128,7 @@ def run_gemma4_suite(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Test Gemma 4 31B (batch 10) cho cả chiến lược zero_shot và few_shot."
+        description="Đánh giá Gemini 3.5 Flash-Lite với zero-shot và few-shot."
     )
     parser.add_argument(
         "--input_file",
@@ -163,14 +146,14 @@ def main() -> None:
         "--dataset",
         type=str,
         default="phoner",
-        choices=["phoner", "vlsp"],
-        help="Bộ dữ liệu prompt (mặc định: phoner)",
+        choices=["phoner"],
+        help="Bộ dữ liệu prompt PhoNER",
     )
     parser.add_argument(
         "--model",
         type=str,
-        default="gemma-4-31b-it",
-        help="Model ID trên Google AI Studio (mặc định: gemma-4-31b-it)",
+        default=FLASH_LITE_MODEL_ID,
+        help="Model ID trên Google AI Studio (mặc định: %(default)s)",
     )
     parser.add_argument(
         "--provider",
@@ -212,9 +195,9 @@ def main() -> None:
     parser.add_argument(
         "--thinking_level",
         type=str,
-        default="MINIMAL",
+        default=None,
         choices=["MINIMAL", "HIGH", "none"],
-        help="Mức thinking cho Gemma 4: MINIMAL (nhanh, tiết kiệm TPM), HIGH (suy luận sâu), hoặc none",
+        help="Mức thinking tùy chọn. Bỏ trống hoặc dùng none để dùng mặc định của API.",
     )
     parser.add_argument(
         "--delay",
@@ -254,7 +237,7 @@ def main() -> None:
     args = parser.parse_args()
     max_samples = 0 if args.full else args.max_samples
 
-    run_gemma4_suite(
+    run_flash_lite_suite(
         input_file=args.input_file,
         output_dir=args.output_dir,
         dataset=args.dataset,

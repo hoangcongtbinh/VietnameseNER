@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from src.llm_experiments.parser import (
     extract_json_from_text,
@@ -262,8 +264,8 @@ def test_gemini_thinking_config_and_thought_part_filtering(monkeypatch):
     assert "thinkingConfig" not in captured_payloads[1]["generationConfig"]
 
 
-def test_gemma4_suite_zero_and_few_shot_mock(tmp_path):
-    from scripts.test_gemma4_31b import run_gemma4_suite
+def test_flash_lite_suite_zero_and_few_shot_mock(tmp_path):
+    from scripts.test_gemini35_flash_lite import run_flash_lite_suite
 
     in_path = tmp_path / "mini.conll"
     sents = []
@@ -272,21 +274,24 @@ def test_gemma4_suite_zero_and_few_shot_mock(tmp_path):
     in_path.write_text("\n".join(sents), encoding="utf-8")
 
     out_dir = tmp_path / "outputs"
-    results = run_gemma4_suite(
+    results = run_flash_lite_suite(
         input_file=in_path,
         output_dir=out_dir,
         provider="mock",
         batch_size=10,
         max_samples=12,
-        thinking_level="MINIMAL",
         delay=0.0,
     )
     assert set(results.keys()) == {"zero_shot", "few_shot"}
     assert results["zero_shot"]["total_samples"] == 12
     assert results["few_shot"]["total_samples"] == 12
-    assert (out_dir / "gemma4_31b_12_zeroshot_batch10_minimal.txt").exists()
-    assert (out_dir / "gemma4_31b_12_fewshot_batch10_minimal.txt").exists()
-    assert (out_dir / "gemma4_31b_12_comparison_batch10_minimal.json").exists()
+    assert (out_dir / "gemini35_flash_lite_12_zeroshot_batch10_default.txt").exists()
+    assert (out_dir / "gemini35_flash_lite_12_fewshot_batch10_default.txt").exists()
+    summary_path = out_dir / "gemini35_flash_lite_12_comparison_batch10_default.json"
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    assert summary["model"] == "gemini-3.5-flash-lite"
+    assert summary["thinking_level"] is None
+    assert summary["results"] == results
 
 
 def test_compact_punctuation_span_matching():

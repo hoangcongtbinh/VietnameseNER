@@ -769,8 +769,8 @@ def main():
         "--dataset",
         type=str,
         default="phoner",
-        choices=["phoner", "vlsp"],
-        help="Tên bộ dữ liệu ('phoner' hoặc 'vlsp')",
+        choices=["phoner"],
+        help="Bộ dữ liệu prompt PhoNER",
     )
     parser.add_argument(
         "--shot_type",

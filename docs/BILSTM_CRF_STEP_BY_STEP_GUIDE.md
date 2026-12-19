@@ -1,4 +1,4 @@
-# 📘 Hướng Dẫn Toàn Diện Từng Bước (Step 1 → Step 12): BiLSTM-CRF cho Vietnamese NER
+# Hướng Dẫn Toàn Diện Từng Bước (Step 1 → Step 12): BiLSTM-CRF cho Vietnamese NER
 
 > Tài liệu kỹ thuật thực chiến cho đồ án **Vietnamese NER (PhoNER_COVID19)**, bám sát **100% mã nguồn thực tế** trong repository (`src/`, `scripts/`, `configs/`, `tests/`, `checkpoints/`).
 > Mỗi bước trình bày thống nhất 4 phần: **Mục tiêu & Tư duy (kèm công thức) → Giải thích code thực tế → Lệnh kiểm thử & Kết quả thực tế → Lỗi thường gặp & Cách debug**.
@@ -66,7 +66,7 @@ Sản phẩm đầu ra: Span-level Strict F1, Phân tích In-Vocab vs OOV, API S
 | `fc` (`nn.Linear`) | `[B, T, 512]` | `emissions [B, T, K]` | `torch.float32` | Trên PhoNER_COVID19 (`word/train.conll`): $K = 20$ nhãn |
 | `CRF.forward` / `decode` | `emissions [B, T, K]`, `mask [B, T]` | Loss scalar / `List[List[int]]` | `float` / `int` | Độ phức tạp Forward & Viterbi: $O(T \cdot K^2)$ |
 
-> 💡 Lưu ý: Để kiểm thử nhanh trên CPU, `configs/test_run.yaml` dùng `dim=128`, `char_dim=24`, `char_filters=32`, `hidden=64`, `num_layers=1` (nên concat ra `[B, T, 160]` và BiLSTM ra `[B, T, 128]`), chạy 2 epochs.
+> Lưu ý: Để kiểm thử nhanh trên CPU, `configs/test_run.yaml` dùng `dim=128`, `char_dim=24`, `char_filters=32`, `hidden=64`, `num_layers=1` (nên concat ra `[B, T, 160]` và BiLSTM ra `[B, T, 128]`), chạy 2 epochs.
 
 ---
 
@@ -375,7 +375,7 @@ Step 200/300 | Loss: 0.0069
 Step 250/300 | Loss: 0.0054
 Step 300/300 | Loss: 0.0044
 ...
-✅ THÀNH CÔNG: Mô hình overfit hoàn hảo trên 1 batch (Loss < 0.1 và 100% nhãn khớp).
+THÀNH CÔNG: Mô hình overfit hoàn hảo trên 1 batch (Loss < 0.1 và 100% nhãn khớp).
 ```
 
 ### 9.4. Lỗi thường gặp & Cách debug
@@ -437,7 +437,7 @@ $$\text{Precision} = \frac{\text{TP}}{\text{TP} + \text{FP}}, \quad \text{Recall
 Nếu áp dụng cách mask token đơn giản (giữ nguyên nhãn các từ In-Vocab, đổi OOV thành `O` hoặc ngược lại), một dự đoán sai (False Positive) nằm trên token `O` hoặc chuỗi bị cắt nửa sẽ có thể bị đếm trùng FP ở cả hai tập.
 Giải pháp chuẩn xác trong `scripts/analyze_oov.py`:
 1. Trích xuất tập span thực thể thật $G = \{(tag, start, end)\}$ và dự đoán $P = \{(tag, start, end)\}$ của từng câu bằng `seqeval.scheme.Entities(..., scheme=IOB2, suffix=False)`.
-   > ⚠️ **Chi tiết sống còn của `seqeval`:** `Entity.end` là chỉ số **EXCLUSIVE** (dùng lát cắt `tokens[e.start:e.end]`, tuyệt đối không cộng `+1`!).
+   > **Chi tiết sống còn của `seqeval`:** `Entity.end` là chỉ số **EXCLUSIVE** (dùng lát cắt `tokens[e.start:e.end]`, tuyệt đối không cộng `+1`!).
 2. Một span $(tag, start, end)$ (dù là gold hay pred) thuộc nhóm **OOV** khi và chỉ khi tồn tại ít nhất 1 vị trí $i \in [start, end)$ mà từ chuẩn hóa tại $i$ không nằm trong `train_vocab`. Ngược lại thuộc **In-Vocab**.
 3. Do tập span $(G, P)$ được phân hoạch **rời nhau hoàn toàn** ($G = G_{\text{in}} \sqcup G_{\text{oov}}$, $P = P_{\text{in}} \sqcup P_{\text{oov}}$), ta luôn có:
    $$\text{TP}_{\text{in}} + \text{TP}_{\text{oov}} = \text{TP}_{\text{overall}}, \quad \text{FP}_{\text{in}} + \text{FP}_{\text{oov}} = \text{FP}_{\text{overall}}, \quad \text{FN}_{\text{in}} + \text{FN}_{\text{oov}} = \text{FN}_{\text{overall}}$$
@@ -517,7 +517,7 @@ entities: [{'text': '91', 'label': 'PATIENT_ID', 'start': 1, 'end': 2}, {'text':
 
 ---
 
-## 📊 Kế Hoạch & Cấu Hình 8 Thí Nghiệm Ablation
+## Kế Hoạch & Cấu Hình 8 Thí Nghiệm Ablation
 
 Mỗi thí nghiệm nên chạy ít nhất **3 seeds** bằng CLI override (`--seed 42`, `--seed 100`, `--seed 2024` và `--out_dir` riêng) trên cấu hình nền `configs/bilstm_crf.yaml` để báo cáo `mean ± std` của Test F1, In-Vocab F1, OOV F1 và Latency.
 
@@ -536,7 +536,7 @@ Mỗi thí nghiệm nên chạy ít nhất **3 seeds** bằng CLI override (`--s
 
 ---
 
-## ✅ 10 Câu Hỏi Tự Kiểm Tra & Đáp Án Ngắn Gọn
+## 10 Câu Hỏi Tự Kiểm Tra & Đáp Án Ngắn Gọn
 
 1. **Chuỗi `O, I-PER` có hợp lệ IOB2 không? CRF xử lý điều này thế nào?**
    - **Đáp án:** Không hợp lệ (`I-PER` chỉ được đứng sau `B-PER` hoặc `I-PER`). CRF học điểm âm rất lớn cho `transitions[O, I-PER]` từ dữ liệu, hoặc khi bật `constrain_bio=True` sẽ cộng phạt `-1e4` qua `trans_constraints` để chặn cứng chuyển tiếp này trong Viterbi.

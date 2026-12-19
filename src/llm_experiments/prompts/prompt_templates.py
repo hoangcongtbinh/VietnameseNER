@@ -10,7 +10,7 @@ PROMPTS_DIR = Path(__file__).parent
 def load_prompt_config(prompt_name: str) -> Dict[str, Any]:
     """
     Tải file cấu hình prompt (.json) từ thư mục prompts/.
-    prompt_name: tên file không cần đuôi .json, ví dụ 'phoner_few_shot', 'phoner_zero_shot', 'vlsp_few_shot'
+    prompt_name: tên file không cần đuôi .json, ví dụ 'phoner_few_shot' hoặc 'phoner_zero_shot'
     """
     path = PROMPTS_DIR / f"{prompt_name}.json"
     if not path.exists():
@@ -32,9 +32,6 @@ PHONER_LABELS = [
     "TRANSPORTATION",
 ]
 
-VLSP_LABELS = ["PER", "ORG", "LOC", "MISC"]
-
-
 def get_system_instruction(
     dataset: str = "phoner",
     shot_type: str = "few_shot",
@@ -48,13 +45,14 @@ def get_ner_response_schema(
     dataset: str = "phoner",
     is_batch: bool = False,
 ) -> Dict[str, Any]:
-    """Tạo JSON Schema tương thích Gemini API để ép đúng 10 nhãn PhoNER (hoặc 4 nhãn VLSP)."""
-    labels = PHONER_LABELS if dataset == "phoner" else VLSP_LABELS
+    """Tạo JSON Schema Gemini cho 10 nhãn PhoNER."""
+    if dataset != "phoner":
+        raise ValueError(f"Bộ dữ liệu LLM không được hỗ trợ: {dataset!r}. Hãy dùng 'phoner'.")
     entity_schema: Dict[str, Any] = {
         "type": "OBJECT",
         "properties": {
             "entity": {"type": "STRING"},
-            "label": {"type": "STRING", "enum": labels},
+            "label": {"type": "STRING", "enum": PHONER_LABELS},
             "context": {"type": "STRING"},
         },
         "required": ["entity", "label"],
@@ -118,7 +116,7 @@ def build_ner_prompt(
 
     Args:
         text: Câu văn bản tiếng Việt cần nhận diện thực thể (có thể là âm tiết hoặc từ ghép).
-        dataset: 'phoner' (mặc định) hoặc 'vlsp'.
+        dataset: 'phoner'.
         shot_type: 'zero_shot' hoặc 'few_shot'.
 
     Returns:
