@@ -150,6 +150,6 @@ streamlit run app/app.py
 | `xlmr_syllable_crf` | XLM-R (Syllable + CRF) | 95.93% | 95.51% | 93.96% | 95.79% | 91.94% | 11.33 |
 | `xlmr_syllable_linear` | XLM-R (Syllable + Linear) | 95.81% | 95.14% | 93.59% | 95.36% | 92.44% | 10.31 |
 | `bilstm_dropout_05` | BiLSTM-CRF (Word + CNN) | 93.20% | 92.63% | 89.32% | 94.13% | 80.83% | **3.11** |
-| `llm_dynamic_fewshot_full` | Gemini 3.5 Dynamic (BM25+Cluster+Schema) | 91.79% | **91.81%** | **88.90%** | 92.35% | **87.67%** | 606.83 |
+| `llm_dynamic_fewshot` | Gemini 3.5 Dynamic (BM25+Cluster+Schema) | 91.79% | **91.81%** | **88.90%** | 92.35% | **87.67%** | 606.83 |
 | `llm_fewshot_full` | Gemini 3.5 Static Few-shot (Word) | 88.87% | 89.55% | 86.05% | 89.81% | 87.56% | 415.65 |
 | `llm_zeroshot_full` | Gemini 3.5 Zero-shot (Word) | 87.61% | 88.91% | 86.05% | 89.17% | 86.90% | 803.51 |
